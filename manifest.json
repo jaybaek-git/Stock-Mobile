@@ -1,6 +1,6 @@
 {
- "name": "KIS 자동매매",
- "short_name": "KIS 자동매매",
+ "name": "엘리 트레이더",
+ "short_name": "엘리 트레이더",
  "start_url": "./",
  "display": "standalone",
  "background_color": "#0b1220",
