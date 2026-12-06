@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="KIS 자동매매">
+<meta name="theme-color" content="#0b1220">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>KIS 자동매매</title>
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
+<style>
+:root{--bg:#0b1220;--card:#111a2b;--card2:#16223a;--line:#22304a;--ink:#e6ecf5;--mute:#8a98b0;--up:#ff5a5f;--down:#4c8dff;--ok:#2fd27a;--warn:#f5b84b;--acc:#3b82f6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
+.hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:700}
+.badge{font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--card2);color:var(--mute);white-space:nowrap}
+.b-ok{background:rgba(47,210,122,.14);color:var(--ok)}.b-warn{background:rgba(245,184,75,.15);color:var(--warn)}.b-bad{background:rgba(255,90,95,.15);color:var(--up)}
+main{padding:12px 14px 30px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--mute);font-weight:600}
+.ctrl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:inherit;border:0;border-radius:12px;padding:13px 10px;font-weight:700;color:var(--ink);background:var(--card2)}
+button:active{transform:scale(.98)}
+.go{background:var(--acc);color:#fff}.go.on{background:#334155}
+.es{background:rgba(255,90,95,.15);color:var(--up)}.es.on{background:var(--up);color:#fff}
+.ivrow{display:flex;align-items:center;gap:8px;margin-top:10px;color:var(--mute);font-size:13px}
+.seg{display:flex;background:var(--card2);border-radius:10px;padding:3px;flex:1}
+.seg button{flex:1;padding:7px 0;font-size:13px;font-weight:600;background:none;color:var(--mute);border-radius:8px}
+.seg button.on{background:var(--acc);color:#fff}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 13px}
+.kpi span{font-size:12px;color:var(--mute)}.kpi b{display:block;font-size:19px;margin-top:2px}
+.up{color:var(--up)}.down{color:var(--down)}.mute{color:var(--mute)}.small{font-size:12.5px}
+.w{display:flex;align-items:center;justify-content:space-between;padding:11px 4px;border-bottom:1px solid var(--line)}
+.w:last-child{border-bottom:0}.w.sel{background:var(--card2);border-radius:10px;padding:11px 8px}
+.w .nm{font-weight:600}.w .st{font-size:12px;color:var(--mute);margin-top:1px}
+.w .px{text-align:right;font-weight:700}
+.tag{font-size:11px;padding:2px 7px;border-radius:6px;background:rgba(59,130,246,.15);color:#8ab4ff;margin-left:6px}
+.tr{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.tr:last-child{border-bottom:0}
+#logs{font:12px/1.6 ui-monospace,Menlo,monospace;color:var(--mute);white-space:pre-wrap;max-height:260px;overflow:auto}
+.banner{border-radius:12px;padding:11px 13px;margin-bottom:12px;font-size:13.5px}
+.bn-bad{background:rgba(255,90,95,.12);color:var(--up)}.bn-warn{background:rgba(245,184,75,.12);color:var(--warn)}
+.login{max-width:360px;margin:18vh auto 0;padding:0 18px;text-align:center}
+.login input{width:100%;font:inherit;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:14px 0 10px}
+.login button{width:100%;background:var(--acc);color:#fff}
+.hide{display:none}
+details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1e293b;color:var(--ink);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+</style></head><body>
+
+<div id="loginV" class="login hide">
+  <h1>KIS 자동매매</h1>
+  <p class="mute small">맥 앱 설정에 넣은 것과 같은 <b>폰 연결 코드</b>를 입력하세요. 이 폰에만 저장됩니다.</p>
+  <input id="codeIn" type="password" autocomplete="off" placeholder="연결 코드">
+  <button id="codeBtn">연결</button>
+  <p id="codeErr" class="small up"></p>
+</div>
+
+<div id="appV" class="hide">
+<header><div class="hrow">
+  <h1>KIS 자동매매</h1><span class="badge" id="ver"></span>
+  <span class="badge" id="modeB"></span><span class="badge" id="liveB"></span>
+  <span style="margin-left:auto" class="badge" id="mktB"></span>
+</div></header>
+<main>
+  <div id="banner"></div>
+  <div class="card">
+    <div class="ctrl"><button class="go" id="runBtn">자동매매 시작</button><button class="es" id="esBtn">긴급정지</button></div>
+    <div class="ivrow">판단 주기<div class="seg" id="ivSeg">
+      <button data-v="30">30초</button><button data-v="60">1분</button><button data-v="300">5분</button><button data-v="600">10분</button></div></div>
+    <div class="small mute" id="cmdInfo" style="margin-top:8px"></div>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span>총 평가</span><b id="kTotal">-</b></div>
+    <div class="kpi"><span>오늘 손익</span><b id="kPnl">-</b></div>
+    <div class="kpi"><span>주문 가능 현금</span><b id="kCash">-</b></div>
+    <div class="kpi"><span>C 전략 보유</span><b id="kPos">-</b></div>
+  </div>
+  <div class="card"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart" style="height:340px"></div></div>
+  <div class="card"><h2>종목</h2><div id="watch"></div></div>
+  <div class="card"><h2>최근 매매</h2><div id="trades"></div></div>
+  <div class="card"><details><summary>실시간 로그</summary><div id="logs" style="margin-top:10px"></div></details></div>
+  <p class="small mute" style="text-align:center">실제 매매는 맥에서만 이뤄집니다 · <a href="#" id="logout" style="color:var(--mute)">연결 해제</a></p>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const URL_='https://brnjahsragazesuqxtrd.supabase.co', KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJybmphaHNyYWdhemVzdXF4dHJkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5NzYyNTcsImV4cCI6MjExMDU1MjI1N30.wNj5ynW6nVGdCUOi5_86u_yiW4Nhrag2LnXhp22QJvc';
+const $=id=>document.getElementById(id);
+const won=v=>v==null?'-':Math.round(v).toLocaleString()+'원';
+const sgn=v=>v==null?'-':(v>0?'+':'')+Math.round(v).toLocaleString()+'원';
+let CODE=null,D=null,S={},sel=null,chartAt=0;
+try{CODE=localStorage.getItem('kis_code')}catch(e){}
+const h=new URLSearchParams(location.hash.slice(1));if(h.get('code')){CODE=h.get('code');try{localStorage.setItem('kis_code',CODE)}catch(e){};history.replaceState(null,'',location.pathname)}
+
+async function rpc(fn,body){const r=await fetch(`${URL_}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const t=await r.text();const j=t?JSON.parse(t):null;if(!r.ok)throw new Error(j&&j.message||'오류');return j}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)}
+
+function showLogin(err){$('appV').classList.add('hide');$('loginV').classList.remove('hide');$('codeErr').textContent=err||''}
+$('codeBtn').onclick=async()=>{const c=$('codeIn').value.trim();if(!c)return;
+  try{await rpc('stock_get',{p_code:c});CODE=c;try{localStorage.setItem('kis_code',c)}catch(e){};start()}catch(e){$('codeErr').textContent='코드가 맞지 않아요'}};
+$('logout').onclick=e=>{e.preventDefault();if(!confirm('이 폰의 연결을 해제할까요?'))return;try{localStorage.removeItem('kis_code')}catch(_){};CODE=null;showLogin()};
+
+async function load(){
+  try{D=await rpc('stock_get',{p_code:CODE})}catch(e){if(/invalid code/.test(e.message))return showLogin('코드가 바뀌었어요. 다시 입력하세요');$('liveB').textContent='네트워크 오류';$('liveB').className='badge b-bad';return}
+  S=D.status||{};
+  const age=D.updated_at?(new Date(D.server_now)-new Date(D.updated_at))/1000:1e9;
+  $('ver').textContent=S.version?'v'+S.version:'';
+  $('modeB').textContent=S.mode==='real'?'실전투자':'모의투자';$('modeB').className='badge '+(S.mode==='real'?'b-bad':'b-ok');
+  $('liveB').textContent=age<60?'맥 연결됨':age<600?`${Math.round(age/60)}분 전 갱신`:'맥 연결 끊김';$('liveB').className='badge '+(age<60?'b-ok':age<600?'b-warn':'b-bad');
+  $('mktB').textContent=S.market_open?'장중':'장 마감';
+  let b='';
+  if(age>=600)b+=`<div class="banner bn-bad">맥 앱이 꺼져 있거나 인터넷이 끊긴 것 같아요. 마지막 갱신: ${D.updated_at?new Date(D.updated_at).toLocaleString('ko-KR'):'없음'}</div>`;
+  if(S.estop)b+='<div class="banner bn-bad">긴급정지가 켜져 있어 주문이 나가지 않습니다.</div>';
+  if(S.error)b+='<div class="banner bn-warn" id="errB"></div>';
+  $('banner').innerHTML=b;if(S.error)$('errB').textContent='오류: '+S.error;
+  const rb=$('runBtn');rb.textContent=S.running?'자동매매 정지':'자동매매 시작';rb.classList.toggle('on',!!S.running);
+  const eb=$('esBtn');eb.textContent=S.estop?'긴급정지 해제':'긴급정지';eb.classList.toggle('on',!!S.estop);
+  document.querySelectorAll('#ivSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.v===S.interval));
+  $('kTotal').textContent=won(S.total);$('kCash').textContent=won(S.cash);
+  $('kPnl').textContent=sgn(S.today_pnl);$('kPnl').className=S.today_pnl>0?'up':S.today_pnl<0?'down':'';
+  $('kPos').textContent=S.positions?Object.keys(S.positions).length+'종목':'-';
+  const pend=(D.cmds||[]).filter(c=>c.status==='new'||c.status==='taken');
+  const last=(D.cmds||[])[0];
+  $('cmdInfo').textContent=pend.length?'맥에 명령 전달 중…':last?`마지막 명령: ${({start:'시작',stop:'정지',estop_on:'긴급정지',estop_off:'긴급정지 해제',interval:'판단 주기',refresh:'새로고침'})[last.cmd]||last.cmd} · ${last.status==='done'?(last.result==='OK'?'완료':last.result):last.status==='expired'?'맥이 받지 못함':'대기'}`:'';
+  const w=$('watch');w.innerHTML='';
+  (S.watch||[]).forEach(x=>{const d=document.createElement('div');d.className='w'+(x.code===sel?' sel':'');
+    const L=document.createElement('div');const n=document.createElement('div');n.className='nm';n.textContent=(x.name||x.code);
+    if(x.qty){const t=document.createElement('span');t.className='tag';t.textContent=x.qty+'주';n.appendChild(t)}
+    const st=document.createElement('div');st.className='st';st.textContent=x.code+' · '+x.status;L.append(n,st);
+    const R=document.createElement('div');R.className='px';R.innerHTML='<div></div><div class="small"></div>';
+    R.children[0].textContent=x.price?Math.round(x.price).toLocaleString():'-';
+    R.children[1].textContent=x.chg==null?'':(x.chg>0?'+':'')+x.chg.toFixed(2)+'%';R.children[1].className='small '+(x.chg>0?'up':x.chg<0?'down':'mute');
+    d.append(L,R);d.onclick=()=>{sel=x.code;chartAt=0;load()};w.appendChild(d)});
+  if(!sel&&S.watch&&S.watch.length)sel=S.watch[0].code;
+  const tr=$('trades');tr.innerHTML='';
+  const rows=(D.trades||[]).slice(0,30);
+  if(!rows.length)tr.innerHTML='<div class="small mute">아직 매매 기록이 없어요.</div>';
+  rows.forEach(t=>{const d=document.createElement('div');d.className='tr';
+    const a=document.createElement('div');a.innerHTML='<div></div><div class="small mute"></div>';
+    a.children[0].textContent=`${t.side==='buy'?'매수':'매도'} ${t.name||t.code} ${t.qty}주`;a.children[0].className=t.side==='buy'?'up':'down';
+    a.children[1].textContent=`[${t.strategy}] ${t.reason}`;
+    const b2=document.createElement('div');b2.style.textAlign='right';b2.innerHTML='<div></div><div class="small mute"></div>';
+    b2.children[0].textContent=Math.round(+t.price).toLocaleString();b2.children[1].textContent=(t.time||'').slice(5,16)+(t.result!=='OK'?' 실패':'');
+    d.append(a,b2);tr.appendChild(d)});
+  $('logs').textContent=(S.logs||[]).slice().reverse().join('\n');
+  if(sel&&Date.now()-chartAt>60000)loadChart();
+}
+
+async function loadChart(){chartAt=Date.now();
+  try{const c=await rpc('stock_get_chart',{p_code:CODE,p_symbol:sel});if(!c){$('chInfo').textContent='차트 준비 중 (맥에서 5분마다 올라옵니다)';return}
+    const q=c.quote||{};$('chTitle').textContent=(c.name||'')+' '+c.code;
+    $('chInfo').innerHTML='';const s=document.createElement('span');s.textContent=(q.price?Math.round(q.price).toLocaleString()+'원 ':'')+(q.chg_pct!=null?(q.chg_pct>0?'+':'')+q.chg_pct.toFixed(2)+'% ':'')+(c.signals&&c.signals.length?'· 신호: '+c.signals.join(', '):'')+(c.avg?' · 평균단가 '+Math.round(c.avg).toLocaleString():'');
+    s.className=q.chg_pct>0?'up':q.chg_pct<0?'down':'';$('chInfo').appendChild(s);
+    const tr=[{type:'candlestick',x:c.date,open:c.open,high:c.high,low:c.low,close:c.close,showlegend:false,increasing:{line:{color:'#ff5a5f'},fillcolor:'#ff5a5f'},decreasing:{line:{color:'#4c8dff'},fillcolor:'#4c8dff'},hoverinfo:'x+y'},
+      {x:c.date,y:c.ma['5'],name:'5일',line:{width:1,color:'#f5b84b'},hoverinfo:'skip'},
+      {x:c.date,y:c.ma['20'],name:'20일',line:{width:1,color:'#2fd27a'},hoverinfo:'skip'},
+      {x:c.date,y:c.ma['60'],name:'60일',line:{width:1,color:'#a78bfa'},hoverinfo:'skip'},
+      {x:c.buys.map(m=>m.x),y:c.buys.map(m=>m.y),text:c.buys.map(m=>m.t),mode:'markers',name:'매수',marker:{symbol:'triangle-up',size:13,color:'#ff5a5f',line:{color:'#fff',width:1}},hovertemplate:'%{text}<extra></extra>'},
+      {x:c.sells.map(m=>m.x),y:c.sells.map(m=>m.y),text:c.sells.map(m=>m.t),mode:'markers',name:'매도',marker:{symbol:'triangle-down',size:13,color:'#4c8dff',line:{color:'#fff',width:1}},hovertemplate:'%{text}<extra></extra>'},
+      {type:'bar',x:c.date,y:c.volume,yaxis:'y2',showlegend:false,hoverinfo:'skip',marker:{color:c.close.map((v,i)=>v>=c.open[i]?'rgba(255,90,95,.35)':'rgba(76,141,255,.35)')}}];
+    const shapes=c.avg?[{type:'line',xref:'paper',x0:0,x1:1,y0:c.avg,y1:c.avg,line:{color:'#f5b84b',dash:'dot',width:1}}]:[];
+    Plotly.react('chart',tr,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#8a98b0',size:10},height:340,margin:{l:44,r:6,t:6,b:24},
+      legend:{orientation:'h',y:1.09,x:0,font:{size:10}},dragmode:false,shapes,
+      xaxis:{type:'category',nticks:5,gridcolor:'#1b2740',rangeslider:{visible:false}},yaxis:{gridcolor:'#1b2740',tickformat:',',domain:[0.24,1]},yaxis2:{domain:[0,0.18],showticklabels:false,gridcolor:'#1b2740'}},
+      {responsive:true,displayModeBar:false,staticPlot:false});
+  }catch(e){$('chInfo').textContent=e.message}}
+
+async function cmd(c,arg,msg){if(msg&&!confirm(msg))return;
+  try{await rpc('stock_cmd',{p_code:CODE,p_cmd:c,p_arg:arg??null});toast('맥으로 보냈어요 (몇 초 걸려요)');setTimeout(load,1500);setTimeout(load,9000)}catch(e){toast('실패: '+e.message)}}
+$('runBtn').onclick=()=>S.running?cmd('stop',null,'자동매매를 정지할까요?'):cmd('start',null,'자동매매를 시작할까요?');
+$('esBtn').onclick=()=>S.estop?cmd('estop_off',null,'긴급정지를 해제할까요?'):cmd('estop_on',null,'긴급정지하면 모든 주문이 멈춥니다. 진행할까요?');
+$('ivSeg').onclick=e=>{const b=e.target.closest('button');if(b&&+b.dataset.v!==S.interval)cmd('interval',b.dataset.v)};
+
+let timer=null;
+function start(){$('loginV').classList.add('hide');$('appV').classList.remove('hide');load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load()},10000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CODE)load()});
+CODE?start():showLogin();
+</script></body></html>
