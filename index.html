@@ -76,13 +76,18 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
     <div class="small mute" id="cmdInfo" style="margin-top:8px"></div>
   </div>
   <div class="kpis">
-    <div class="kpi"><span>총 평가</span><b id="kTotal">-</b></div>
+    <div class="kpi"><span id="lTotal">총 평가</span><b id="kTotal">-</b></div>
     <div class="kpi"><span>오늘 손익</span><b id="kPnl">-</b></div>
-    <div class="kpi"><span>주문 가능 현금</span><b id="kCash">-</b></div>
+    <div class="kpi"><span id="lCash">주문 가능 현금</span><b id="kCash">-</b></div>
     <div class="kpi"><span>C 전략 보유</span><b id="kPos">-</b></div>
   </div>
+  <div class="card" id="scCard"><h2>스캐너 손익 <span class="small mute">가상 · 수수료 제외</span></h2>
+    <div class="kpis" style="margin:8px 0"><div class="kpi"><span>오늘 손익 합계</span><b id="sToday">-</b></div><div class="kpi"><span>보유 평가손익</span><b id="sUnr">-</b></div>
+      <div class="kpi"><span>오늘 실현</span><b id="sReal">-</b></div><div class="kpi"><span>누적 실현 · 승패</span><b id="sTot">-</b></div></div>
+    <div id="sBooks" class="small"></div></div>
+  <div class="card"><h2>스캐너 보유 <span class="small mute" id="sPosN"></span></h2><div id="sPos"></div></div>
   <div class="card"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart" style="height:340px"></div></div>
-  <div class="card"><h2>종목</h2><div id="watch"></div></div>
+  <div class="card"><h2>A·C 전략 종목</h2><div id="watch"></div></div>
   <div class="card"><h2>최근 매매</h2><div id="trades"></div></div>
   <div class="card"><details><summary>실시간 로그</summary><div id="logs" style="margin-top:10px"></div></details></div>
   <p class="small mute" style="text-align:center">실제 매매는 맥에서만 이뤄집니다 · <a href="#" id="logout" style="color:var(--mute)">연결 해제</a></p>
@@ -127,6 +132,7 @@ async function load(){
   $('kTotal').textContent=won(S.total);$('kCash').textContent=won(S.cash);
   $('kPnl').textContent=sgn(S.today_pnl);$('kPnl').className=S.today_pnl>0?'up':S.today_pnl<0?'down':'';
   $('kPos').textContent=S.positions?Object.keys(S.positions).length+'종목':'-';
+  if(S.paper_cash!=null){$('kTotal').textContent=won(S.paper_eval);$('kCash').textContent=won(S.paper_cash);$('lTotal').textContent='가상 평가';$('lCash').textContent='가상 현금'}
   const pend=(D.cmds||[]).filter(c=>c.status==='new'||c.status==='taken');
   const last=(D.cmds||[])[0];
   $('cmdInfo').textContent=pend.length?'맥에 명령 전달 중…':last?`마지막 명령: ${({start:'시작',stop:'정지',estop_on:'긴급정지',estop_off:'긴급정지 해제',interval:'판단 주기',refresh:'새로고침'})[last.cmd]||last.cmd} · ${last.status==='done'?(last.result==='OK'?'완료':last.result):last.status==='expired'?'맥이 받지 못함':'대기'}`:'';
@@ -139,7 +145,24 @@ async function load(){
     R.children[0].textContent=x.price?Math.round(x.price).toLocaleString():'-';
     R.children[1].textContent=x.chg==null?'':(x.chg>0?'+':'')+x.chg.toFixed(2)+'%';R.children[1].className='small '+(x.chg>0?'up':x.chg<0?'down':'mute');
     d.append(L,R);d.onclick=()=>{sel=x.code;chartAt=0;load()};w.appendChild(d)});
+  if(!sel&&S.scanner&&S.scanner.positions.length)sel=S.scanner.positions[0].code;
   if(!sel&&S.watch&&S.watch.length)sel=S.watch[0].code;
+  const SC=S.scanner;$('scCard').style.display=SC?'':'none';
+  if(SC){const T=SC.totals;const k=(id,v,t)=>{$(id).textContent=t;$(id).className=v>0?'up':v<0?'down':''};
+    k('sToday',T.today_total,sgn(T.today_total));k('sUnr',T.unrealized,sgn(T.unrealized)+` (${T.unrealized_pct>0?'+':''}${T.unrealized_pct}%)`);
+    k('sReal',T.realized_today,sgn(T.realized_today));k('sTot',T.realized_total,sgn(T.realized_total)+` · ${T.wins}승 ${T.losses}패`);
+    const bb=$('sBooks');bb.innerHTML='';SC.by_book.forEach(b=>{const d=document.createElement('div');d.className='tr';
+      const a=document.createElement('div');a.textContent=`${b.label} · 오늘 ${b.entries_today}회`;const c=document.createElement('div');
+      c.textContent=`평가 ${sgn(b.unrealized)} · 실현 ${sgn(b.realized)}`;c.className=(b.unrealized+b.realized)>0?'up':(b.unrealized+b.realized)<0?'down':'mute';d.append(a,c);bb.appendChild(d)});
+    if(SC.missed_n){const d=document.createElement('div');d.className='small mute';d.style.marginTop='6px';d.textContent=`놓친 신호 ${SC.missed_n}개 평균 ${SC.missed_avg>0?'+':''}${SC.missed_avg}% · 보유 평균 ${SC.held_avg??'-'}%`;bb.appendChild(d)}
+    $('sPosN').textContent=SC.positions.length+'종목';const sp=$('sPos');sp.innerHTML='';
+    if(!SC.positions.length)sp.innerHTML='<div class="small mute">스캐너 보유 종목이 없어요.</div>';
+    SC.positions.forEach(p=>{const d=document.createElement('div');d.className='w'+(p.code===sel?' sel':'');
+      const L=document.createElement('div');const n=document.createElement('div');n.className='nm';n.textContent=p.name||p.code;
+      const st=document.createElement('div');st.className='st';st.textContent=`${p.book} · ${p.qty}주 · 평균 ${p.avg.toLocaleString()} · ${p.tiers.join('·')}`;L.append(n,st);
+      const R=document.createElement('div');R.className='px';R.innerHTML='<div></div><div class="small"></div>';
+      R.children[0].textContent=p.price.toLocaleString();R.children[1].textContent=`${p.pnl_pct>0?'+':''}${p.pnl_pct}% ${sgn(p.pnl)}`;R.children[1].className='small '+(p.pnl>0?'up':p.pnl<0?'down':'mute');
+      d.append(L,R);d.onclick=()=>{sel=p.code;chartAt=0;load();window.scrollTo({top:$('chTitle').offsetTop-70,behavior:'smooth'})};sp.appendChild(d)})}
   const tr=$('trades');tr.innerHTML='';
   const rows=(D.trades||[]).slice(0,30);
   if(!rows.length)tr.innerHTML='<div class="small mute">아직 매매 기록이 없어요.</div>';
