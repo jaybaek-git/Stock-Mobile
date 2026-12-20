@@ -9,7 +9,6 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png?v=2"><link rel="icon" href="icon-192.png?v=2">
 <title>엘리 트레이더</title>
-<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js"></script>
 <style>
 :root{--bg:#0b1220;--card:#111a2b;--card2:#16223a;--line:#22304a;--ink:#e6ecf5;--mute:#8a98b0;--up:#ff5a5f;--down:#4c8dff;--ok:#2fd27a;--warn:#f5b84b;--acc:#3b82f6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -111,7 +110,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
     <div class="tm" id="tm"></div>
     <div class="tmleg"><span>크기 = 투자금 · 색 = 수익률(비용 포함)</span><span><span class="down">■ 손실</span> <span class="up">■ 이익</span></span></div></div>
   <div class="card"><h2>스캐너 보유 <span class="small mute" id="sPosN"></span></h2><div class="chips" id="sChips"></div><div class="swp" id="sPos"></div><div class="small mute" style="text-align:center;margin-top:6px">← 옆으로 밀면 기법별로 봐요 →</div></div>
-  <div id="chHome"><div class="card" id="chCard"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart" style="height:340px"></div></div></div>
+  <div id="chHome"><div class="card" id="chCard"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart"></div></div></div>
   <div class="card"><h2>A·C 전략 종목</h2><div id="watch"></div></div>
   <div class="card"><h2>최근 매매</h2><div id="trades"></div></div>
   <div class="card"><details><summary>실시간 로그</summary><div id="logs" style="margin-top:10px"></div></details></div>
@@ -142,14 +141,33 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
 let POS_PAGE=0,POS_OPEN={};
 const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
 const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
-const BUILD='1221i';
+const BUILD='1221j';
 async function selfUpdate(){try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?v='+m[1])}catch(e){}}
 selfUpdate();setInterval(selfUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)selfUpdate()});
-function freshChart(){const o=$('chart');const n=document.createElement('div');n.id='chart';n.style.height='340px';o.replaceWith(n);try{Plotly.purge(o)}catch(e){}}
+function freshChart(){$('chart').innerHTML='';}
+function svgChart(c){const N=Math.min(60,c.close.length),o=c.close.length-N,sl=a=>(a||[]).slice(o);
+  const O=sl(c.open),H=sl(c.high),L=sl(c.low),C=sl(c.close),V=sl(c.volume),D=sl(c.date),M5=sl(c.ma['5']),M20=sl(c.ma['20']),M60=sl(c.ma['60']);
+  const W=Math.max(300,($('chart').clientWidth||$('chCard').clientWidth||360)),PH=230,VH=44,G=6,PL=4,PR=46,TOP=8,iw=W-PL-PR,bw=iw/N;
+  const ext=[...H,...L,...(c.avg?[c.avg]:[])].filter(v=>v>0);let lo=Math.min(...ext),hi=Math.max(...ext);const pad=(hi-lo)*.04||hi*.01;lo-=pad;hi+=pad;
+  const y=v=>TOP+(hi-v)/(hi-lo)*PH,x=i=>PL+bw*(i+.5),vm=Math.max(...V,1),vy=v=>TOP+PH+G+VH-(v/vm)*VH;
+  const UP='#ff5a5f',DN='#4c8dff';let g='';
+  [0,.25,.5,.75,1].forEach(t=>{const v=hi-(hi-lo)*t,yy=y(v);g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="#1b2740"/><text x="${W-PR+4}" y="${yy+3}" fill="#8a98b0" font-size="10">${Math.round(v).toLocaleString()}</text>`});
+  for(let i=0;i<N;i++){const u=C[i]>=O[i],col=u?UP:DN,cx=x(i),w=Math.max(1,bw*.65);
+    g+=`<line x1="${cx}" x2="${cx}" y1="${y(H[i])}" y2="${y(L[i])}" stroke="${col}"/><rect x="${cx-w/2}" y="${y(Math.max(O[i],C[i]))}" width="${w}" height="${Math.max(1,Math.abs(y(O[i])-y(C[i])))}" fill="${col}"/>`;
+    g+=`<rect x="${cx-w/2}" y="${vy(V[i])}" width="${w}" height="${TOP+PH+G+VH-vy(V[i])}" fill="${col}" opacity=".35"/>`}
+  const line=(A,col)=>{let d='';A.forEach((v,i)=>{if(v!=null)d+=(d?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.2"/>`:''};
+  g+=line(M5,'#f5b84b')+line(M20,'#2fd27a')+line(M60,'#a78bfa');
+  if(c.avg){const yy=y(c.avg);g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="#f5b84b" stroke-dasharray="4 3"/><text x="${W-PR+4}" y="${yy+3}" fill="#f5b84b" font-size="10" font-weight="700">평단</text>`}
+  const mk=(arr,up)=>(arr||[]).forEach(m=>{const i=D.indexOf(m.x);if(i<0)return;const cx=x(i),yy=y(m.y);
+    g+=up?`<path d="M${cx} ${yy+3}l-5 9h10z" fill="${UP}" stroke="#fff" stroke-width=".8"/>`:`<path d="M${cx} ${yy-3}l-5 -9h10z" fill="${DN}" stroke="#fff" stroke-width=".8"/>`});
+  mk(c.buys,true);mk(c.sells,false);
+  [0,Math.floor(N/2),N-1].forEach((i,k)=>{g+=`<text x="${k===0?PL:k===2?W-PR:x(i)}" y="${TOP+PH+G+VH+13}" fill="#8a98b0" font-size="10" text-anchor="${k===0?'start':k===2?'end':'middle'}">${(D[i]||'').slice(5).replace('-','/')}</text>`});
+  const lg=`<div class="small mute" style="display:flex;gap:10px;margin:2px 0 4px"><span style="color:#f5b84b">— 5일</span><span style="color:#2fd27a">— 20일</span><span style="color:#a78bfa">— 60일</span><span style="color:#ff5a5f">▲ 매수</span><span style="color:#4c8dff">▼ 매도</span></div>`;
+  return lg+`<svg viewBox="0 0 ${W} ${TOP+PH+G+VH+18}" width="100%" style="display:block">${g}</svg>`}
 let POSSEL=null,POSPG=0,CHWAIT=0;
 function chartHome(){const cc=$('chCard');cc.classList.remove('inl');$('chHome').appendChild(cc)}
 function placeChart(sp){const cc=$('chCard');if(!POSSEL)return;const pg=sp.children[POSPG];const row=pg&&pg.querySelector(`.pr[data-code="${POSSEL}"]`);
-  if(!row){POSSEL=null;chartHome();return}cc.classList.add('inl');row.after(cc);try{Plotly.Plots.resize('chart')}catch(e){}}
+  if(!row){POSSEL=null;chartHome();return}cc.classList.add('inl');row.after(cc);}
 async function openChart(name){sel=POSSEL||sel;chartAt=Date.now();freshChart();$('chTitle').textContent=name||'차트';$('chInfo').textContent='차트 불러오는 중…';
   const my=++CHWAIT;if(await loadChart())return;
   try{await rpc('stock_cmd',{p_code:CODE,p_cmd:'chart',p_arg:sel})}catch(e){$('chInfo').textContent='차트 요청 실패: '+e.message;return}
@@ -300,19 +318,7 @@ async function loadChart(quiet){chartAt=Date.now();const want=sel;
     const q=c.quote||{};$('chTitle').textContent=(c.name||'')+' '+c.code;
     $('chInfo').innerHTML='';const s=document.createElement('span');s.textContent=(q.price?Math.round(q.price).toLocaleString()+'원 ':'')+(q.chg_pct!=null?(q.chg_pct>0?'+':'')+q.chg_pct.toFixed(2)+'% ':'')+(c.signals&&c.signals.length?'· 신호: '+c.signals.join(', '):'')+(c.avg?' · 평균단가 '+Math.round(c.avg).toLocaleString():'');
     s.className=q.chg_pct>0?'up':q.chg_pct<0?'down':'';$('chInfo').appendChild(s);
-    const tr=[{type:'candlestick',x:c.date,open:c.open,high:c.high,low:c.low,close:c.close,showlegend:false,increasing:{line:{color:'#ff5a5f'},fillcolor:'#ff5a5f'},decreasing:{line:{color:'#4c8dff'},fillcolor:'#4c8dff'},hoverinfo:'x+y'},
-      {x:c.date,y:c.ma['5'],name:'5일',line:{width:1,color:'#f5b84b'},hoverinfo:'skip'},
-      {x:c.date,y:c.ma['20'],name:'20일',line:{width:1,color:'#2fd27a'},hoverinfo:'skip'},
-      {x:c.date,y:c.ma['60'],name:'60일',line:{width:1,color:'#a78bfa'},hoverinfo:'skip'},
-      {x:c.buys.map(m=>m.x),y:c.buys.map(m=>m.y),text:c.buys.map(m=>m.t),mode:'markers',name:'매수',marker:{symbol:'triangle-up',size:13,color:'#ff5a5f',line:{color:'#fff',width:1}},hovertemplate:'%{text}<extra></extra>'},
-      {x:c.sells.map(m=>m.x),y:c.sells.map(m=>m.y),text:c.sells.map(m=>m.t),mode:'markers',name:'매도',marker:{symbol:'triangle-down',size:13,color:'#4c8dff',line:{color:'#fff',width:1}},hovertemplate:'%{text}<extra></extra>'},
-      {type:'bar',x:c.date,y:c.volume,yaxis:'y2',showlegend:false,hoverinfo:'skip',marker:{color:c.close.map((v,i)=>v>=c.open[i]?'rgba(255,90,95,.35)':'rgba(76,141,255,.35)')}}];
-    const shapes=c.avg?[{type:'line',xref:'paper',x0:0,x1:1,y0:c.avg,y1:c.avg,line:{color:'#f5b84b',dash:'dot',width:1}}]:[];
-    const LY={paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#8a98b0',size:10},height:340,margin:{l:44,r:6,t:6,b:24},
-      legend:{orientation:'h',y:1.09,x:0,font:{size:10}},dragmode:false,shapes,
-      xaxis:{type:'category',nticks:5,gridcolor:'#1b2740',rangeslider:{visible:false}},yaxis:{gridcolor:'#1b2740',tickformat:',',domain:[0.24,1]},yaxis2:{domain:[0,0.18],showticklabels:false,gridcolor:'#1b2740'}};
-    const CF={responsive:true,displayModeBar:false,staticPlot:false};
-    try{await Plotly.react('chart',tr,LY,CF)}catch(e){freshChart();await Plotly.newPlot('chart',tr,LY,CF)}
+    $('chart').innerHTML=svgChart(c);
     return true;
   }catch(e){$('chInfo').textContent=e.message;return false}}
 
