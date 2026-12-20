@@ -137,6 +137,8 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${y(p.avg)}" y2="${y(p.avg)}" stroke="var(--mute)" stroke-dasharray="2 3"/><polyline fill="none" stroke="${col}" stroke-width="1.8" points="${a.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>${bs}</svg>`}
 
 let POS_PAGE=0,POS_OPEN={};
+const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
+const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
 function renderPosPages(SC){const sp=$('sPos'),ch=$('sChips');const PS=[...SC.positions].sort((a,b)=>b.pnl_pct-a.pnl_pct);
   const G={};PS.forEach(p=>{(G[p.key||p.book]=G[p.key||p.book]||{label:String(p.book),items:[]}).items.push(p)});
   const pages=[{k:'all',label:'전체',items:PS}].concat(Object.entries(G).sort((a,b)=>b[1].items.length-a[1].items.length).map(([k,g])=>({k,label:g.label.split(' (')[0],items:g.items})));
@@ -145,7 +147,7 @@ function renderPosPages(SC){const sp=$('sPos'),ch=$('sChips');const PS=[...SC.po
     const c=document.createElement('button');c.className='chip'+(n===POS_PAGE?' on':'');c.innerHTML=`${escH(pg.label)} <span class="${pnl>0?'up':pnl<0?'down':'mute'}">${pg.items.length}</span>`;
     c.onclick=()=>{sp.scrollTo({left:n*sp.clientWidth,behavior:'smooth'})};ch.appendChild(c);
     const page=document.createElement('div');page.className='pg1';
-    page.innerHTML=`<div class="small mute" style="padding:2px 2px 6px">${escH(pg.label)} · ${pg.items.length}종목 · 평가 <b class="${pnl>0?'up':pnl<0?'down':''}">${sgn(pnl)}</b></div>`;
+    page.innerHTML=`<div class="small mute" style="padding:2px 2px 6px">${escH(pg.label)} · ${pg.items.length}종목 · 평가 <b class="${pnl>0?'up':pnl<0?'down':''}">${sgn(pnl)}</b> · 수익률 ${pctB(NETP(pg.items))} <span style="font-size:11px">(비용 포함)</span></div>`;
     const lim=POS_OPEN[pg.k]?pg.items.length:10;
     pg.items.slice(0,lim).forEach(p=>{const d=document.createElement('div');d.className='pr'+(p.code===sel?' sel':'');d.innerHTML=posRow(p);
       d.onclick=()=>{sel=p.code;chartAt=0;load();window.scrollTo({top:$('chTitle').offsetTop-70,behavior:'smooth'})};page.appendChild(d)});
@@ -176,7 +178,7 @@ async function load(){
   try{D=await rpc('stock_get',{p_code:CODE})}catch(e){if(/invalid code/.test(e.message))return showLogin('코드가 바뀌었어요. 다시 입력하세요');$('liveB').textContent='네트워크 오류';$('liveB').className='badge b-bad';return}
   S=D.status||{};
   const age=D.updated_at?(new Date(D.server_now)-new Date(D.updated_at))/1000:1e9;
-  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221d';
+  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221e';
   $('modeB').textContent=S.mode==='real'?'실전투자':'모의투자';$('modeB').className='badge '+(S.mode==='real'?'b-bad':'b-ok');
   $('liveB').textContent=age<60?'맥 연결됨':age<600?`${Math.round(age/60)}분 전 갱신`:'맥 연결 끊김';$('liveB').className='badge '+(age<60?'b-ok':age<600?'b-warn':'b-bad');
   $('mktB').textContent=S.market_open?'장중':'장 마감';
@@ -221,7 +223,7 @@ async function load(){
       const a=document.createElement('div');a.textContent=`${b.label} · 오늘 ${b.entries_today}회`;const c=document.createElement('div');
       c.textContent=`평가 ${sgn(b.unrealized)} · 이번 주 ${sgn(b.week_realized||0)} · 누적 ${sgn(b.realized)}`;c.className=(b.unrealized+b.realized)>0?'up':(b.unrealized+b.realized)<0?'down':'mute';d.append(a,c);bb.appendChild(d)});
     if(SC.missed_n){const d=document.createElement('div');d.className='small mute';d.style.marginTop='6px';d.textContent=`놓친 신호 ${SC.missed_n}개 평균 ${SC.missed_avg>0?'+':''}${SC.missed_avg}% · 보유 평균 ${SC.held_avg??'-'}%`;bb.appendChild(d)}
-    $('sPosN').textContent=SC.positions.length+'종목';const sp=$('sPos');sp.innerHTML='';
+    $('sPosN').innerHTML=SC.positions.length+'종목 · '+pctB(NETP(SC.positions));const sp=$('sPos');sp.innerHTML='';
     if(!SC.positions.length)sp.innerHTML='<div class="small mute">스캐너 보유 종목이 없어요.</div>';
     renderPosPages(SC)}
   const tr=$('trades');tr.innerHTML='';
