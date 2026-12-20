@@ -64,6 +64,10 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
 .pr{padding:8px 2px;border-top:1px solid var(--line)}.pr.sel{background:var(--card2)}.pg{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center}
 .gg{position:relative;height:6px;border-radius:3px;margin:6px 0 2px}.gg i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:var(--ink)}.gg em{position:absolute;top:-2px;width:1px;height:10px;background:var(--mute)}
 .gl{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--mute)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:12px}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}.chip.on span{color:#fff}
+.swp{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.swp::-webkit-scrollbar{display:none}
+.pg1{flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
 </style></head><body>
 
 <div id="loginV" class="login hide">
@@ -84,8 +88,6 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
   <div id="banner"></div>
   <div class="card">
     <div class="ctrl"><button class="go" id="runBtn">자동매매 시작</button><button class="es" id="esBtn">긴급정지</button></div>
-    <div class="ivrow">판단 주기<div class="seg" id="ivSeg">
-      <button data-v="30">30초</button><button data-v="60">1분</button><button data-v="300">5분</button><button data-v="600">10분</button></div></div>
     <div class="small mute" id="cmdInfo" style="margin-top:8px"></div>
   </div>
   <div class="kpis">
@@ -104,7 +106,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
     <div class="seg" id="tmSeg" style="margin-bottom:10px"><button data-v="today" class="on">오늘</button><button data-v="all">누적</button></div>
     <div class="tm" id="tm"></div>
     <div class="tmleg"><span>크기 = 투자금 · 색 = 수익률(비용 포함)</span><span><span class="down">■ 손실</span> <span class="up">■ 이익</span></span></div></div>
-  <div class="card"><h2>스캐너 보유 <span class="small mute" id="sPosN"></span></h2><div id="sPos"></div></div>
+  <div class="card"><h2>스캐너 보유 <span class="small mute" id="sPosN"></span></h2><div class="chips" id="sChips"></div><div class="swp" id="sPos"></div><div class="small mute" style="text-align:center;margin-top:6px">← 옆으로 밀면 기법별로 봐요 →</div></div>
   <div class="card"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart" style="height:340px"></div></div>
   <div class="card"><h2>A·C 전략 종목</h2><div id="watch"></div></div>
   <div class="card"><h2>최근 매매</h2><div id="trades"></div></div>
@@ -132,6 +134,24 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
   const col=p.price>p.avg?'var(--up)':p.price<p.avg?'var(--down)':'var(--mute)';
   const bs=(p.spark_buys||[]).map(([i,v])=>{const k=i-(p.spark_off||0);return k>=0&&k<a.length?`<path d="M${x(k)-3},${Math.min(H-1,y(v)+7)} l3,-4 l3,4 z" fill="var(--ink)"/>`:''}).join('');
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${y(p.avg)}" y2="${y(p.avg)}" stroke="var(--mute)" stroke-dasharray="2 3"/><polyline fill="none" stroke="${col}" stroke-width="1.8" points="${a.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>${bs}</svg>`}
+
+let POS_PAGE=0,POS_OPEN={};
+function renderPosPages(SC){const sp=$('sPos'),ch=$('sChips');const PS=[...SC.positions].sort((a,b)=>b.pnl_pct-a.pnl_pct);
+  const G={};PS.forEach(p=>{(G[p.key||p.book]=G[p.key||p.book]||{label:String(p.book),items:[]}).items.push(p)});
+  const pages=[{k:'all',label:'전체',items:PS}].concat(Object.entries(G).sort((a,b)=>b[1].items.length-a[1].items.length).map(([k,g])=>({k,label:g.label.split(' (')[0],items:g.items})));
+  const keep=sp.scrollLeft;sp.innerHTML='';ch.innerHTML='';
+  pages.forEach((pg,n)=>{const pnl=pg.items.reduce((a,p)=>a+(p.pnl||0),0);
+    const c=document.createElement('button');c.className='chip'+(n===POS_PAGE?' on':'');c.innerHTML=`${escH(pg.label)} <span class="${pnl>0?'up':pnl<0?'down':'mute'}">${pg.items.length}</span>`;
+    c.onclick=()=>{sp.scrollTo({left:n*sp.clientWidth,behavior:'smooth'})};ch.appendChild(c);
+    const page=document.createElement('div');page.className='pg1';
+    page.innerHTML=`<div class="small mute" style="padding:2px 2px 6px">${escH(pg.label)} · ${pg.items.length}종목 · 평가 <b class="${pnl>0?'up':pnl<0?'down':''}">${sgn(pnl)}</b></div>`;
+    const lim=POS_OPEN[pg.k]?pg.items.length:10;
+    pg.items.slice(0,lim).forEach(p=>{const d=document.createElement('div');d.className='pr'+(p.code===sel?' sel':'');d.innerHTML=posRow(p);
+      d.onclick=()=>{sel=p.code;chartAt=0;load();window.scrollTo({top:$('chTitle').offsetTop-70,behavior:'smooth'})};page.appendChild(d)});
+    if(pg.items.length>10){const m=document.createElement('div');m.className='small mute';m.style.padding='8px 2px';m.textContent=POS_OPEN[pg.k]?'접기 ⌃':`${pg.items.length-10}종목 더 보기 ⌄`;m.onclick=()=>{POS_OPEN[pg.k]=!POS_OPEN[pg.k];load()};page.appendChild(m)}
+    sp.appendChild(page)});
+  sp.scrollLeft=keep||POS_PAGE*sp.clientWidth;
+  sp.onscroll=()=>{clearTimeout(sp._t);sp._t=setTimeout(()=>{const n=Math.round(sp.scrollLeft/sp.clientWidth);if(n!==POS_PAGE){POS_PAGE=n;[...ch.children].forEach((c,i)=>c.classList.toggle('on',i===n));const c=ch.children[n];if(c)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}},80)}}
 function posRow(p){const sl=p.sl,tp=p.tp;let g='';
   if(sl&&tp&&tp>sl){const x=v=>Math.max(0,Math.min(100,(v-sl)/(tp-sl)*100)),a=x(p.avg);
     g=`<div class="gg" style="background:linear-gradient(90deg,rgba(76,141,255,.5) 0%,rgba(76,141,255,.15) ${a}%,rgba(255,90,95,.15) ${a}%,rgba(255,90,95,.5) 100%)"><em style="left:${a}%"></em><i style="left:calc(${x(p.price)}% - 1px)"></i></div><div class="gl"><span>${escH((p.sl_label||'손절').replace(' (내려오면 매도)',''))} ${((sl/p.price-1)*100).toFixed(1)}%</span><span>${escH((p.lv_note||'목표').replace(' (넘으면 시작)','').replace('첫 이익 잠금','첫 잠금'))} ${tp>p.price?'+':''}${((tp/p.price-1)*100).toFixed(1)}%</span></div>`}
@@ -166,7 +186,6 @@ async function load(){
   $('banner').innerHTML=b;if(S.error)$('errB').textContent='오류: '+S.error;
   const rb=$('runBtn');rb.textContent=S.running?'자동매매 정지':'자동매매 시작';rb.classList.toggle('on',!!S.running);
   const eb=$('esBtn');eb.textContent=S.estop?'긴급정지 해제':'긴급정지';eb.classList.toggle('on',!!S.estop);
-  document.querySelectorAll('#ivSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.v===S.interval));
   $('kTotal').textContent=won(S.total);$('kCash').textContent=won(S.cash);
   $('kPnl').textContent=sgn(S.today_pnl);$('kPnl').className=S.today_pnl>0?'up':S.today_pnl<0?'down':'';
   $('kPos').textContent=S.positions?Object.keys(S.positions).length+'종목':'-';
@@ -203,10 +222,7 @@ async function load(){
     if(SC.missed_n){const d=document.createElement('div');d.className='small mute';d.style.marginTop='6px';d.textContent=`놓친 신호 ${SC.missed_n}개 평균 ${SC.missed_avg>0?'+':''}${SC.missed_avg}% · 보유 평균 ${SC.held_avg??'-'}%`;bb.appendChild(d)}
     $('sPosN').textContent=SC.positions.length+'종목';const sp=$('sPos');sp.innerHTML='';
     if(!SC.positions.length)sp.innerHTML='<div class="small mute">스캐너 보유 종목이 없어요.</div>';
-    const PS=[...SC.positions].sort((a,b)=>b.pnl_pct-a.pnl_pct);const lim=POS_ALL?PS.length:10;
-    PS.slice(0,lim).forEach(p=>{const d=document.createElement('div');d.className='pr'+(p.code===sel?' sel':'');d.innerHTML=posRow(p);
-      d.onclick=()=>{sel=p.code;chartAt=0;load();window.scrollTo({top:$('chTitle').offsetTop-70,behavior:'smooth'})};sp.appendChild(d)});
-    if(PS.length>10){const m=document.createElement('div');m.className='small mute';m.style.padding='8px 2px';m.textContent=POS_ALL?'접기 ⌃':`${PS.length-10}종목 더 보기 ⌄`;m.onclick=()=>{POS_ALL=!POS_ALL;load()};sp.appendChild(m)}}
+    renderPosPages(SC)}
   const tr=$('trades');tr.innerHTML='';
   const rows=(D.trades||[]).slice(0,30);
   if(!rows.length)tr.innerHTML='<div class="small mute">아직 매매 기록이 없어요.</div>';
@@ -280,7 +296,6 @@ async function cmd(c,arg,msg){if(msg&&!confirm(msg))return;
   try{await rpc('stock_cmd',{p_code:CODE,p_cmd:c,p_arg:arg??null});toast('맥으로 보냈어요 (몇 초 걸려요)');setTimeout(load,1500);setTimeout(load,9000)}catch(e){toast('실패: '+e.message)}}
 $('runBtn').onclick=()=>S.running?cmd('stop',null,'자동매매를 정지할까요?'):cmd('start',null,'자동매매를 시작할까요?');
 $('esBtn').onclick=()=>S.estop?cmd('estop_off',null,'긴급정지를 해제할까요?'):cmd('estop_on',null,'긴급정지하면 모든 주문이 멈춥니다. 진행할까요?');
-$('ivSeg').onclick=e=>{const b=e.target.closest('button');if(b&&+b.dataset.v!==S.interval)cmd('interval',b.dataset.v)};
 
 let timer=null;
 function start(){$('loginV').classList.add('hide');$('appV').classList.remove('hide');load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load()},10000)}
