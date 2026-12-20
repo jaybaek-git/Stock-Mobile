@@ -89,9 +89,11 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
     <div class="kpi"><span id="lCash">주문 가능 현금</span><b id="kCash">-</b></div>
     <div class="kpi"><span>C 전략 보유</span><b id="kPos">-</b></div>
   </div>
-  <div class="card" id="scCard"><h2>스캐너 손익 <span class="small mute">가상 · 수수료 제외</span></h2>
+  <div class="card" id="scCard"><h2>스캐너 손익 <span class="small mute">가상 · 수수료·세금 포함</span></h2>
     <div class="kpis" style="margin:8px 0"><div class="kpi"><span>오늘 손익 합계</span><b id="sToday">-</b></div><div class="kpi"><span>보유 평가손익</span><b id="sUnr">-</b></div>
-      <div class="kpi"><span>오늘 실현</span><b id="sReal">-</b></div><div class="kpi"><span>누적 실현 · 승패</span><b id="sTot">-</b></div></div>
+      <div class="kpi"><span>오늘 실현</span><b id="sReal">-</b></div><div class="kpi"><span>누적 실현 · 승패</span><b id="sTot">-</b></div>
+      <div class="kpi"><span>이번 주 실현 · 승패</span><b id="sWk">-</b></div><div class="kpi"><span>지난주 실현</span><b id="sPw">-</b></div></div>
+    <div id="sWeeks" class="small" style="margin:0 0 10px"></div>
     <div id="sBooks" class="small"></div></div>
   <div class="card"><h2>매매 맵 <span class="small mute" id="tmSum"></span></h2>
     <div class="seg" id="tmSeg" style="margin-bottom:10px"><button data-v="today" class="on">오늘</button><button data-v="all">누적</button></div>
@@ -163,9 +165,16 @@ async function load(){
   if(SC){const T=SC.totals;const k=(id,v,t)=>{$(id).textContent=t;$(id).className=v>0?'up':v<0?'down':''};
     k('sToday',T.today_total,sgn(T.today_total));k('sUnr',T.unrealized,sgn(T.unrealized)+` (${T.unrealized_pct>0?'+':''}${T.unrealized_pct}%)`);
     k('sReal',T.realized_today,sgn(T.realized_today));k('sTot',T.realized_total,sgn(T.realized_total)+` · ${T.wins}승 ${T.losses}패`);
+    {const W=T.weeks||[];const pw=W.length>1?W[W.length-2]:null;k('sWk',T.realized_week||0,sgn(T.realized_week||0)+` · ${T.week_wins||0}승 ${T.week_losses||0}패`);
+     k('sPw',pw?pw.realized:0,pw?sgn(pw.realized):'-');const mx=Math.max(1,...W.map(w=>Math.abs(w.realized)));const box=$('sWeeks');box.innerHTML='';
+     W.forEach(w=>{const r=document.createElement('div');r.style.cssText='display:grid;grid-template-columns:6.5em minmax(0,1fr) 6.5em;gap:6px;align-items:center;margin:2px 0';
+       const a=document.createElement('span');a.textContent=w.label;const bar=document.createElement('div');bar.style.cssText='position:relative;height:10px';
+       const i=document.createElement('i');const pc=Math.abs(w.realized)/mx*50;i.style.cssText=`position:absolute;top:0;height:10px;border-radius:2px;left:${w.realized>=0?50:50-pc}%;width:${Math.max(pc,.5)}%;background:${w.realized>=0?'var(--up)':'var(--down)'}`;bar.appendChild(i);
+       const c=document.createElement('b');c.style.textAlign='right';c.textContent=sgn(w.realized);c.className=w.realized>0?'up':w.realized<0?'down':'';r.append(a,bar,c);box.appendChild(r)});
+     if(W.length){const t=document.createElement('div');t.className='mute';t.textContent=`누적 ${sgn(W[W.length-1].cum)}`;box.appendChild(t)}}
     const bb=$('sBooks');bb.innerHTML='';SC.by_book.forEach(b=>{const d=document.createElement('div');d.className='tr';
       const a=document.createElement('div');a.textContent=`${b.label} · 오늘 ${b.entries_today}회`;const c=document.createElement('div');
-      c.textContent=`평가 ${sgn(b.unrealized)} · 실현 ${sgn(b.realized)}`;c.className=(b.unrealized+b.realized)>0?'up':(b.unrealized+b.realized)<0?'down':'mute';d.append(a,c);bb.appendChild(d)});
+      c.textContent=`평가 ${sgn(b.unrealized)} · 이번 주 ${sgn(b.week_realized||0)} · 누적 ${sgn(b.realized)}`;c.className=(b.unrealized+b.realized)>0?'up':(b.unrealized+b.realized)<0?'down':'mute';d.append(a,c);bb.appendChild(d)});
     if(SC.missed_n){const d=document.createElement('div');d.className='small mute';d.style.marginTop='6px';d.textContent=`놓친 신호 ${SC.missed_n}개 평균 ${SC.missed_avg>0?'+':''}${SC.missed_avg}% · 보유 평균 ${SC.held_avg??'-'}%`;bb.appendChild(d)}
     $('sPosN').textContent=SC.positions.length+'종목';const sp=$('sPos');sp.innerHTML='';
     if(!SC.positions.length)sp.innerHTML='<div class="small mute">스캐너 보유 종목이 없어요.</div>';
