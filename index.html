@@ -12,6 +12,7 @@
 <style>
 :root{--bg:#0b1220;--card:#111a2b;--card2:#16223a;--line:#22304a;--ink:#e6ecf5;--mute:#8a98b0;--up:#ff5a5f;--down:#4c8dff;--ok:#2fd27a;--warn:#f5b84b;--acc:#3b82f6}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{overflow-x:hidden;overscroll-behavior-x:none;max-width:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
 header{position:sticky;top:0;z-index:5;background:rgba(11,18,32,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 10px) 16px 10px}
 .hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -64,9 +65,9 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
 .pr{padding:8px 2px;border-top:1px solid var(--line)}.pr.sel{background:var(--card2)}.pg{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center}
 .gg{position:relative;height:6px;border-radius:3px;margin:6px 0 2px}.gg i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:var(--ink)}.gg em{position:absolute;top:-2px;width:1px;height:10px;background:var(--mute)}
 .gl{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--mute)}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:12px}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}.chip.on span{color:#fff}
-.swp{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.swp::-webkit-scrollbar{display:none}
+.swp{display:flex;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.swp::-webkit-scrollbar{display:none}
 .pg1{flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
 </style></head><body>
 
@@ -175,7 +176,7 @@ async function load(){
   try{D=await rpc('stock_get',{p_code:CODE})}catch(e){if(/invalid code/.test(e.message))return showLogin('코드가 바뀌었어요. 다시 입력하세요');$('liveB').textContent='네트워크 오류';$('liveB').className='badge b-bad';return}
   S=D.status||{};
   const age=D.updated_at?(new Date(D.server_now)-new Date(D.updated_at))/1000:1e9;
-  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221b';
+  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221c';
   $('modeB').textContent=S.mode==='real'?'실전투자':'모의투자';$('modeB').className='badge '+(S.mode==='real'?'b-bad':'b-ok');
   $('liveB').textContent=age<60?'맥 연결됨':age<600?`${Math.round(age/60)}분 전 갱신`:'맥 연결 끊김';$('liveB').className='badge '+(age<60?'b-ok':age<600?'b-warn':'b-bad');
   $('mktB').textContent=S.market_open?'장중':'장 마감';
