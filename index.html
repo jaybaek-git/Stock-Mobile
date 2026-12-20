@@ -126,7 +126,7 @@ let POS_ALL=false,RANK_ALL=false;
 const VERD={cherry_swing_b:'keep',f2_rsi2:'keep',smc_golden:'keep',wave2_a:'new',wave2_b:'new',cherry_swing_b2:'new',chart_pattern:'mod',n4_closebet:'mod',breakout_daily:'obs',breakout_daily_f:'obs',fractal_break:'obs',high52:'obs',high52_f:'obs',f3_turtle:'obs',n3_etf:'obs'};
 const VLAB={keep:'계속',new:'새로',mod:'수정',obs:'관찰'};
 const escH=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-function renderRank(SC){const box=$('sBooks');const rows=(SC.by_book||[]).filter(b=>VERD[b.key]).sort((a,b)=>(b.week_realized||0)-(a.week_realized||0));
+function renderRank(SC){const box=$('sBooks');const OFF=new Set(SC.off||[]);const rows=(SC.by_book||[]).filter(b=>VERD[b.key]&&!OFF.has(b.key)).sort((a,b)=>(b.week_realized||0)-(a.week_realized||0));
   const mx=Math.max(1,...rows.map(r=>Math.abs(r.week_realized||0)));const show=RANK_ALL?rows:rows.slice(0,4);
   box.innerHTML='<div class="small mute" style="margin:2px 0 4px">기법 순위 · 이번 주 실현</div>'+show.map(r=>{const w=r.week_realized||0,pc=Math.abs(w)/mx*50,n=r.wins+r.losses,v=VERD[r.key];
     return `<div class="rk"><div class="rh"><span>${escH(r.label.split(' (')[0])}<span class="vp ${v}">${VLAB[v]}</span></span><b class="${w>0?'up':w<0?'down':''}">${sgn(w)}</b></div><div class="rb">${w?`<i style="left:${w>=0?50:50-pc}%;width:${Math.max(pc,1)}%;background:var(--${w>=0?'up':'down'})"></i>`:''}</div><div class="small mute">승률 ${n?Math.round(r.wins/n*100)+'%':'-'} · 누적 ${sgn(r.realized)}</div></div>`}).join('')+
@@ -176,7 +176,7 @@ async function load(){
   try{D=await rpc('stock_get',{p_code:CODE})}catch(e){if(/invalid code/.test(e.message))return showLogin('코드가 바뀌었어요. 다시 입력하세요');$('liveB').textContent='네트워크 오류';$('liveB').className='badge b-bad';return}
   S=D.status||{};
   const age=D.updated_at?(new Date(D.server_now)-new Date(D.updated_at))/1000:1e9;
-  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221c';
+  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221d';
   $('modeB').textContent=S.mode==='real'?'실전투자':'모의투자';$('modeB').className='badge '+(S.mode==='real'?'b-bad':'b-ok');
   $('liveB').textContent=age<60?'맥 연결됨':age<600?`${Math.round(age/60)}분 전 갱신`:'맥 연결 끊김';$('liveB').className='badge '+(age<60?'b-ok':age<600?'b-warn':'b-bad');
   $('mktB').textContent=S.market_open?'장중':'장 마감';
