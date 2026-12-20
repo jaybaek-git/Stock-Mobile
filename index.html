@@ -68,6 +68,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
 .chips{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:12px}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}.chip.on span{color:#fff}
 .swp{display:flex;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.swp::-webkit-scrollbar{display:none}
+.tfs{display:flex;gap:2px;flex-shrink:0}.tfs button{border:0;background:transparent;color:var(--mute);font-size:11px;padding:3px 5px;border-radius:6px}.tfs button.on{background:var(--card);color:var(--ink);font-weight:700}
 #chCard.inl{margin:4px 0 10px;padding:8px 6px;background:var(--card2);border-radius:10px}#chCard.inl h2{font-size:14px;margin:0 0 2px}
 .pg1{flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
 .gd{font-size:10px;font-weight:700;padding:0 4px;border-radius:4px;margin-left:4px;vertical-align:1px}.gA{background:#e5484d;color:#fff}.gB{background:#f5b84b;color:#222}.gC{background:#6b7280;color:#eee}
@@ -110,7 +111,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
     <div class="tm" id="tm"></div>
     <div class="tmleg"><span>크기 = 투자금 · 색 = 수익률(비용 포함)</span><span><span class="down">■ 손실</span> <span class="up">■ 이익</span></span></div></div>
   <div class="card"><h2>스캐너 보유 <span class="small mute" id="sPosN"></span></h2><div class="chips" id="sChips"></div><div class="swp" id="sPos"></div><div class="small mute" style="text-align:center;margin-top:6px">← 옆으로 밀면 기법별로 봐요 →</div></div>
-  <div id="chHome"><div class="card" id="chCard"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart"></div></div></div>
+  <div id="chHome"><div class="card" id="chCard"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><h2 id="chTitle" style="margin:0">차트</h2><div class="tfs" id="chTf"></div></div><div class="small mute" id="chInfo"></div><div id="chart"></div></div></div>
   <div class="card"><h2>A·C 전략 종목</h2><div id="watch"></div></div>
   <div class="card"><h2>최근 매매</h2><div id="trades"></div></div>
   <div class="card"><details><summary>실시간 로그</summary><div id="logs" style="margin-top:10px"></div></details></div>
@@ -141,12 +142,13 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
 let POS_PAGE=0,POS_OPEN={};
 const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
 const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
-const BUILD='1221k';
+const BUILD='1221l';
 async function selfUpdate(){try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?v='+m[1])}catch(e){}}
 selfUpdate();setInterval(selfUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)selfUpdate()});
 function freshChart(){$('chart').innerHTML='';}
-function svgChart(c){const N=Math.min(60,c.close.length),o=c.close.length-N,sl=a=>(a||[]).slice(o);
-  const O=sl(c.open),H=sl(c.high),L=sl(c.low),C=sl(c.close),V=sl(c.volume),D=sl(c.date),M5=sl(c.ma['5']),M20=sl(c.ma['20']),M60=sl(c.ma['60']);
+const MAv=(a,n)=>a.map((_,i)=>i<n-1?null:a.slice(i-n+1,i+1).reduce((x,y)=>x+y,0)/n);
+function svgChart(c,NB,fmt){const N=Math.min(NB,c.close.length),o=c.close.length-N,sl=a=>(a||[]).slice(o);
+  const O=sl(c.open),H=sl(c.high),L=sl(c.low),C=sl(c.close),V=sl(c.volume),D=sl(c.date),M5=sl(MAv(c.close,5)),M20=sl(MAv(c.close,20)),M60=sl(MAv(c.close,60));
   const W=Math.max(300,($('chart').clientWidth||$('chCard').clientWidth||360)),PH=230,VH=44,G=6,PL=4,PR=46,TOP=8,iw=W-PL-PR,bw=iw/N;
   const ext=[...H,...L,...(c.avg?[c.avg]:[])].filter(v=>v>0);let lo=Math.min(...ext),hi=Math.max(...ext);const pad=(hi-lo)*.04||hi*.01;lo-=pad;hi+=pad;
   const y=v=>TOP+(hi-v)/(hi-lo)*PH,x=i=>PL+bw*(i+.5),vm=Math.max(...V,1),vy=v=>TOP+PH+G+VH-(v/vm)*VH;
@@ -158,21 +160,45 @@ function svgChart(c){const N=Math.min(60,c.close.length),o=c.close.length-N,sl=a
   const line=(A,col)=>{let d='';A.forEach((v,i)=>{if(v!=null)d+=(d?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1)});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="1.2"/>`:''};
   g+=line(M5,'#f5b84b')+line(M20,'#2fd27a')+line(M60,'#a78bfa');
   if(c.avg){const yy=y(c.avg);g+=`<line x1="${PL}" x2="${W-PR}" y1="${yy}" y2="${yy}" stroke="#f5b84b" stroke-dasharray="4 3"/><text x="${W-PR+4}" y="${yy+3}" fill="#f5b84b" font-size="10" font-weight="700">평단</text>`}
+  const lastPx=C[N-1];if(lastPx){const yy=y(lastPx);g+=`<rect x="${W-PR+1}" y="${yy-7}" width="${PR-2}" height="14" rx="3" fill="${C[N-1]>=O[N-1]?UP:DN}"/><text x="${W-PR+4}" y="${yy+3}" fill="#fff" font-size="10" font-weight="700">${Math.round(lastPx).toLocaleString()}</text>`}
   const mk=(arr,up)=>(arr||[]).forEach(m=>{const i=D.indexOf(m.x);if(i<0)return;const cx=x(i),yy=y(m.y);
     g+=up?`<path d="M${cx} ${yy+3}l-5 9h10z" fill="${UP}" stroke="#fff" stroke-width=".8"/>`:`<path d="M${cx} ${yy-3}l-5 -9h10z" fill="${DN}" stroke="#fff" stroke-width=".8"/>`});
   mk(c.buys,true);mk(c.sells,false);
-  [0,Math.floor(N/2),N-1].forEach((i,k)=>{g+=`<text x="${k===0?PL:k===2?W-PR:x(i)}" y="${TOP+PH+G+VH+13}" fill="#8a98b0" font-size="10" text-anchor="${k===0?'start':k===2?'end':'middle'}">${(D[i]||'').slice(5).replace('-','/')}</text>`});
-  const lg=`<div class="small mute" style="display:flex;gap:10px;margin:2px 0 4px"><span style="color:#f5b84b">— 5일</span><span style="color:#2fd27a">— 20일</span><span style="color:#a78bfa">— 60일</span><span style="color:#ff5a5f">▲ 매수</span><span style="color:#4c8dff">▼ 매도</span></div>`;
+  [0,Math.floor(N/2),N-1].forEach((i,k)=>{g+=`<text x="${k===0?PL:k===2?W-PR:x(i)}" y="${TOP+PH+G+VH+13}" fill="#8a98b0" font-size="10" text-anchor="${k===0?'start':k===2?'end':'middle'}">${fmt(String(D[i]||''))}</text>`});
+  const lg=`<div class="small mute" style="display:flex;gap:10px;margin:2px 0 4px"><span style="color:#f5b84b">— 5</span><span style="color:#2fd27a">— 20</span><span style="color:#a78bfa">— 60</span><span style="color:#ff5a5f">▲ 매수</span><span style="color:#4c8dff">▼ 매도</span></div>`;
   return lg+`<svg viewBox="0 0 ${W} ${TOP+PH+G+VH+18}" width="100%" style="display:block">${g}</svg>`}
+let CHTF='D',CH=null;try{CHTF=localStorage.getItem('chtf')||'D'}catch(e){}
+const TFS=[['M','월'],['W','주'],['D','일'],['30','30분'],['15','15분'],['5','5분']];
+const isMin=()=>/^\d+$/.test(CHTF);
+function chSym(){return isMin()?sel+':'+CHTF:sel}
+function livePx(code){const p=((S.scanner&&S.scanner.positions)||[]).find(x=>x.code===code);if(p&&+p.price)return +p.price;const w=(S.watch||[]).find(x=>x.code===code);return w&&+w.price?+w.price:null}
+const kst=()=>new Date(Date.now()+9*3600e3);
+function mktOpen(){const d=kst(),m=d.getUTCHours()*60+d.getUTCMinutes(),wd=d.getUTCDay();return wd>0&&wd<6&&m>=540&&m<=935}
+function aggC(c,mode){const key=d=>{if(mode==='M')return d.slice(0,7);const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()-(t.getUTCDay()+6)%7);return t.toISOString().slice(0,10)};
+  const o={date:[],open:[],high:[],low:[],close:[],volume:[]},mp={};
+  c.date.forEach((d,i)=>{const k=key(d);mp[d]=k;const n=o.date.length-1;
+    if(n<0||o.date[n]!==k){o.date.push(k);o.open.push(c.open[i]);o.high.push(c.high[i]);o.low.push(c.low[i]);o.close.push(c.close[i]);o.volume.push(c.volume[i])}
+    else{o.high[n]=Math.max(o.high[n],c.high[i]);o.low[n]=Math.min(o.low[n],c.low[i]);o.close[n]=c.close[i];o.volume[n]+=c.volume[i]}});
+  const mm=a=>(a||[]).map(m=>({...m,x:mp[m.x]||m.x}));return {...c,...o,buys:mm(c.buys),sells:mm(c.sells)}}
+function patchLive(c){const px=livePx(c.code);if(!px||!mktOpen()||!c.close.length)return c;
+  c={...c,date:[...c.date],open:[...c.open],high:[...c.high],low:[...c.low],close:[...c.close],volume:[...c.volume]};const n=c.close.length-1;
+  if(!isMin()){const td=kst().toISOString().slice(0,10);if(String(c.date[n])<td){c.date.push(td);c.open.push(px);c.high.push(px);c.low.push(px);c.close.push(px);c.volume.push(0);return c}}
+  c.close[n]=px;c.high[n]=Math.max(c.high[n],px);c.low[n]=Math.min(c.low[n],px);return c}
+function renderChart(){if(!CH||CH.sym!==chSym())return;let c=patchLive(CH.c);
+  const fmt=CHTF==='M'?(d=>d.slice(2).replace('-','/')):isMin()?(d=>d.replace(/^\d{4}-?/,'').slice(-11)):(d=>d.slice(5).replace('-','/'));
+  if(CHTF==='W'||CHTF==='M')c=aggC(c,CHTF);
+  $('chart').innerHTML=svgChart(c,CHTF==='M'?24:CHTF==='W'?52:isMin()?80:60,fmt)}
+function tfBar(){const b=$('chTf');if(!b)return;b.innerHTML=TFS.map(([k,l])=>`<button data-k="${k}" class="${k===CHTF?'on':''}">${l}</button>`).join('');
+  b.onclick=e=>{const t=e.target.closest('button');if(!t)return;e.stopPropagation();CHTF=t.dataset.k;try{localStorage.setItem('chtf',CHTF)}catch(x){}tfBar();openChart($('chTitle').dataset.name||'')}}
 let POSSEL=null,POSPG=0,CHWAIT=0;
 function chartHome(){const cc=$('chCard');cc.classList.remove('inl');$('chHome').appendChild(cc)}
 function placeChart(sp){const cc=$('chCard');if(!POSSEL)return;const pg=sp.children[POSPG];const row=pg&&pg.querySelector(`.pr[data-code="${POSSEL}"]`);
   if(!row){POSSEL=null;chartHome();return}cc.classList.add('inl');row.after(cc);}
-async function openChart(name){sel=POSSEL||sel;chartAt=Date.now();freshChart();$('chTitle').textContent=name||'차트';$('chInfo').textContent='차트 불러오는 중…';
-  const my=++CHWAIT;if(await loadChart())return;
-  try{await rpc('stock_cmd',{p_code:CODE,p_cmd:'chart',p_arg:sel})}catch(e){$('chInfo').textContent='차트 요청 실패: '+e.message;return}
-  $('chInfo').textContent='맥에 차트를 요청했어요 (10~20초)…';
-  for(let i=0;i<15;i++){await new Promise(r=>setTimeout(r,4000));if(my!==CHWAIT)return;if(await loadChart(true))return}
+async function openChart(name){sel=POSSEL||sel;chartAt=Date.now();CH=null;freshChart();tfBar();$('chTitle').textContent=name||'차트';$('chTitle').dataset.name=name||'';$('chInfo').textContent='차트 불러오는 중…';
+  const my=++CHWAIT;if(!isMin()&&await loadChart())return;
+  try{await rpc('stock_cmd',{p_code:CODE,p_cmd:'chart',p_arg:chSym()})}catch(e){$('chInfo').textContent='차트 요청 실패: '+e.message;return}
+  $('chInfo').textContent=isMin()?'맥에서 분봉을 받아 오는 중 (5~20초)…':'맥에 차트를 요청했어요 (10~20초)…';
+  for(let i=0;i<15;i++){await new Promise(r=>setTimeout(r,isMin()&&i===0?3000:4000));if(my!==CHWAIT)return;if(await loadChart(true,isMin()?Date.now()-60000:0))return}
   if(my===CHWAIT)$('chInfo').textContent='차트를 못 받았어요. 맥이 켜져 있는지 확인해 주세요.'}
 function renderPosPages(SC){const sp=$('sPos'),ch=$('sChips');if(sp.contains($('chCard')))chartHome();const PS=[...SC.positions].sort((a,b)=>b.pnl_pct-a.pnl_pct);
   const G={};PS.forEach(p=>{(G[p.key||p.book]=G[p.key||p.book]||{label:String(p.book),items:[]}).items.push(p)});
@@ -273,7 +299,10 @@ async function load(){
     d.append(a,b2);tr.appendChild(d)});
   $('logs').textContent=(S.logs||[]).slice().reverse().join('\n');
   drawMap();
-  if(sel&&Date.now()-chartAt>60000)loadChart();
+  if(sel&&!CH&&Date.now()-chartAt>30000)openChart('');
+  else if(sel){renderChart();
+    if(isMin()&&CH&&mktOpen()&&Date.now()-(CH.req||CH.at)>60000){CH.req=Date.now();rpc('stock_cmd',{p_code:CODE,p_cmd:'chart',p_arg:chSym()}).catch(()=>{});setTimeout(()=>loadChart(true),9000)}
+    else if(!isMin()&&Date.now()-chartAt>300000)loadChart(true)}
 }
 
 
@@ -311,13 +340,13 @@ function drawMap(){const M=S.scanner&&S.scanner.map;const el=$('tm');el.innerHTM
       d.appendChild(c)});
     el.appendChild(d)})}
 window.addEventListener('resize',()=>{if(S.scanner)drawMap()});
-async function loadChart(quiet){chartAt=Date.now();const want=sel;
-  try{const c=await rpc('stock_get_chart',{p_code:CODE,p_symbol:want});if(want!==sel)return true;if(!c){if(!quiet&&!CHWAIT)$('chInfo').textContent='차트 준비 중';return false}
-    const q=c.quote||{};$('chTitle').textContent=(c.name||'')+' '+c.code;
-    $('chInfo').innerHTML='';const s=document.createElement('span');s.textContent=(q.price?Math.round(q.price).toLocaleString()+'원 ':'')+(q.chg_pct!=null?(q.chg_pct>0?'+':'')+q.chg_pct.toFixed(2)+'% ':'')+(c.signals&&c.signals.length?'· 신호: '+c.signals.join(', '):'')+(c.avg?' · 평균단가 '+Math.round(c.avg).toLocaleString():'');
+async function loadChart(quiet,newer){chartAt=Date.now();const want=chSym();
+  try{const c=await rpc('stock_get_chart',{p_code:CODE,p_symbol:want});if(want!==chSym())return true;
+    if(!c||(newer&&!(c.at>newer))){if(!quiet&&!CHWAIT)$('chInfo').textContent='차트 준비 중';return false}
+    CH={sym:want,c,at:Date.now()};const q=c.quote||{};$('chTitle').textContent=(c.name||'')+' '+c.code;$('chTitle').dataset.name=c.name||'';
+    $('chInfo').innerHTML='';const s=document.createElement('span');s.textContent=(q.chg_pct!=null?(q.chg_pct>0?'+':'')+(+q.chg_pct).toFixed(2)+'% ':'')+(c.signals&&c.signals.length?'· 신호: '+c.signals.join(', '):'')+(c.avg?' · 평균단가 '+Math.round(c.avg).toLocaleString():'')+(mktOpen()?' · 실시간':'');
     s.className=q.chg_pct>0?'up':q.chg_pct<0?'down':'';$('chInfo').appendChild(s);
-    $('chart').innerHTML=svgChart(c);
-    return true;
+    renderChart();return true;
   }catch(e){$('chInfo').textContent=e.message;return false}}
 
 async function cmd(c,arg,msg){if(msg&&!confirm(msg))return;
@@ -326,7 +355,7 @@ $('runBtn').onclick=()=>S.running?cmd('stop',null,'자동매매를 정지할까�
 $('esBtn').onclick=()=>S.estop?cmd('estop_off',null,'긴급정지를 해제할까요?'):cmd('estop_on',null,'긴급정지하면 모든 주문이 멈춥니다. 진행할까요?');
 
 let timer=null;
-function start(){$('loginV').classList.add('hide');$('appV').classList.remove('hide');load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load()},10000)}
+function start(){tfBar();$('loginV').classList.add('hide');$('appV').classList.remove('hide');load();clearInterval(timer);timer=setInterval(()=>{if(!document.hidden)load()},10000)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&CODE)load()});
 CODE?start():showLogin();
 </script></body></html>
