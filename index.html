@@ -71,6 +71,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
 .swp{display:flex;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.swp::-webkit-scrollbar{display:none}
 #chCard.inl{margin:4px 0 10px;padding:8px 6px;background:var(--card2);border-radius:10px}#chCard.inl h2{font-size:14px;margin:0 0 2px}
 .pg1{flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
+.gd{font-size:10px;font-weight:700;padding:0 4px;border-radius:4px;margin-left:4px;vertical-align:1px}.gA{background:#e5484d;color:#fff}.gB{background:#f5b84b;color:#222}.gC{background:#6b7280;color:#eee}
 </style></head><body>
 
 <div id="loginV" class="login hide">
@@ -141,7 +142,7 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
 let POS_PAGE=0,POS_OPEN={};
 const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
 const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
-const BUILD='1221g';
+const BUILD='1221h';
 async function selfUpdate(){try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?v='+m[1])}catch(e){}}
 selfUpdate();setInterval(selfUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)selfUpdate()});
 let POSSEL=null,POSPG=0,CHWAIT=0;
@@ -176,7 +177,7 @@ function posRow(p){const sl=p.sl,tp=p.tp;let g='';
   if(sl&&tp&&tp>sl){const x=v=>Math.max(0,Math.min(100,(v-sl)/(tp-sl)*100)),a=x(p.avg);
     g=`<div class="gg" style="background:linear-gradient(90deg,rgba(76,141,255,.5) 0%,rgba(76,141,255,.15) ${a}%,rgba(255,90,95,.15) ${a}%,rgba(255,90,95,.5) 100%)"><em style="left:${a}%"></em><i style="left:calc(${x(p.price)}% - 1px)"></i></div><div class="gl"><span>${escH((p.sl_label||'손절').replace(' (내려오면 매도)',''))} ${((sl/p.price-1)*100).toFixed(1)}%</span><span>${escH((p.lv_note||'목표').replace(' (넘으면 시작)','').replace('첫 이익 잠금','첫 잠금'))} ${tp>p.price?'+':''}${((tp/p.price-1)*100).toFixed(1)}%</span></div>`}
   else if(p.exit_note)g=`<div class="gl"><span>${escH(p.exit_note)}</span></div>`;
-  return `<div class="pg"><div><div class="rh"><span>${escH(p.name||p.code)} <span class="small mute">${escH(String(p.book).split(' ')[0])}${p.live?' · 실전':''}</span></span><b class="${p.pnl_pct>0?'up':p.pnl_pct<0?'down':''}">${p.pnl_pct>0?'+':''}${p.pnl_pct}%</b></div>${g}</div>${sparkM(p)}</div>`}
+  return `<div class="pg"><div><div class="rh"><span>${escH(p.name||p.code)}${p.grade?`<span class="gd g${p.grade}">${p.grade}</span>`:""} <span class="small mute">${escH(String(p.book).split(' ')[0])}${p.live?' · 실전':''}</span></span><b class="${p.pnl_pct>0?'up':p.pnl_pct<0?'down':''}">${p.pnl_pct>0?'+':''}${p.pnl_pct}%</b></div>${g}</div>${sparkM(p)}</div>`}
 
 let CODE=null,D=null,S={},sel=null,chartAt=0;
 try{CODE=localStorage.getItem('kis_code')}catch(e){}
