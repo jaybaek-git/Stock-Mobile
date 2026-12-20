@@ -59,6 +59,11 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
 .tm .tl i{font-style:normal;font-size:11px;opacity:.95}
 .tm .tl.op::after{content:"보유";position:absolute;top:2px;right:3px;font-size:9px;opacity:.8}
 .tmleg{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);margin-top:6px}
+.rk{padding:7px 2px;border-top:1px solid var(--line)}.rh{display:flex;justify-content:space-between;gap:8px;font-size:13px}.rb{position:relative;height:5px;border-radius:3px;background:var(--card2);margin:5px 0 3px}.rb i{position:absolute;top:0;height:5px;border-radius:3px}
+.vp{font-size:10px;padding:1px 6px;border-radius:999px;margin-left:5px}.vp.keep{background:rgba(47,210,122,.15);color:var(--ok)}.vp.new{background:rgba(59,130,246,.15);color:var(--acc)}.vp.mod{background:rgba(245,184,75,.16);color:var(--warn)}.vp.obs{background:var(--card2);color:var(--mute)}
+.pr{padding:8px 2px;border-top:1px solid var(--line)}.pr.sel{background:var(--card2)}.pg{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center}
+.gg{position:relative;height:6px;border-radius:3px;margin:6px 0 2px}.gg i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:var(--ink)}.gg em{position:absolute;top:-2px;width:1px;height:10px;background:var(--mute)}
+.gl{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:var(--mute)}
 </style></head><body>
 
 <div id="loginV" class="login hide">
@@ -114,6 +119,25 @@ const URL_='https://brnjahsragazesuqxtrd.supabase.co', KEY='eyJhbGciOiJIUzI1NiIs
 const $=id=>document.getElementById(id);
 const won=v=>v==null?'-':Math.round(v).toLocaleString()+'원';
 const sgn=v=>v==null?'-':(v>0?'+':'')+Math.round(v).toLocaleString()+'원';
+let POS_ALL=false,RANK_ALL=false;
+const VERD={cherry_swing_b:'keep',f2_rsi2:'keep',smc_golden:'keep',wave2_a:'new',wave2_b:'new',cherry_swing_b2:'new',chart_pattern:'mod',n4_closebet:'mod',breakout_daily:'obs',breakout_daily_f:'obs',fractal_break:'obs',high52:'obs',high52_f:'obs',f3_turtle:'obs',n3_etf:'obs'};
+const VLAB={keep:'계속',new:'새로',mod:'수정',obs:'관찰'};
+const escH=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function renderRank(SC){const box=$('sBooks');const rows=(SC.by_book||[]).filter(b=>VERD[b.key]).sort((a,b)=>(b.week_realized||0)-(a.week_realized||0));
+  const mx=Math.max(1,...rows.map(r=>Math.abs(r.week_realized||0)));const show=RANK_ALL?rows:rows.slice(0,4);
+  box.innerHTML='<div class="small mute" style="margin:2px 0 4px">기법 순위 · 이번 주 실현</div>'+show.map(r=>{const w=r.week_realized||0,pc=Math.abs(w)/mx*50,n=r.wins+r.losses,v=VERD[r.key];
+    return `<div class="rk"><div class="rh"><span>${escH(r.label.split(' (')[0])}<span class="vp ${v}">${VLAB[v]}</span></span><b class="${w>0?'up':w<0?'down':''}">${sgn(w)}</b></div><div class="rb">${w?`<i style="left:${w>=0?50:50-pc}%;width:${Math.max(pc,1)}%;background:var(--${w>=0?'up':'down'})"></i>`:''}</div><div class="small mute">승률 ${n?Math.round(r.wins/n*100)+'%':'-'} · 누적 ${sgn(r.realized)}</div></div>`}).join('')+
+    (rows.length>4?`<div class="small mute" style="padding:6px 2px" onclick="RANK_ALL=!RANK_ALL;load()">${RANK_ALL?'접기 ⌃':'전체 보기 ⌄'}</div>`:'')}
+function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';const W=64,H=30,vals=a.concat([p.avg]),lo=Math.min(...vals),hi=Math.max(...vals),y=v=>3+(hi-v)/((hi-lo)||1)*(H-6),x=i=>2+i/(a.length-1)*(W-4);
+  const col=p.price>p.avg?'var(--up)':p.price<p.avg?'var(--down)':'var(--mute)';
+  const bs=(p.spark_buys||[]).map(([i,v])=>{const k=i-(p.spark_off||0);return k>=0&&k<a.length?`<path d="M${x(k)-3},${Math.min(H-1,y(v)+7)} l3,-4 l3,4 z" fill="var(--ink)"/>`:''}).join('');
+  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><line x1="0" x2="${W}" y1="${y(p.avg)}" y2="${y(p.avg)}" stroke="var(--mute)" stroke-dasharray="2 3"/><polyline fill="none" stroke="${col}" stroke-width="1.8" points="${a.map((v,i)=>x(i)+','+y(v)).join(' ')}"/>${bs}</svg>`}
+function posRow(p){const sl=p.sl,tp=p.tp;let g='';
+  if(sl&&tp&&tp>sl){const x=v=>Math.max(0,Math.min(100,(v-sl)/(tp-sl)*100)),a=x(p.avg);
+    g=`<div class="gg" style="background:linear-gradient(90deg,rgba(76,141,255,.5) 0%,rgba(76,141,255,.15) ${a}%,rgba(255,90,95,.15) ${a}%,rgba(255,90,95,.5) 100%)"><em style="left:${a}%"></em><i style="left:calc(${x(p.price)}% - 1px)"></i></div><div class="gl"><span>${escH((p.sl_label||'손절').replace(' (내려오면 매도)',''))} ${((sl/p.price-1)*100).toFixed(1)}%</span><span>${escH((p.lv_note||'목표').replace(' (넘으면 시작)','').replace('첫 이익 잠금','첫 잠금'))} ${tp>p.price?'+':''}${((tp/p.price-1)*100).toFixed(1)}%</span></div>`}
+  else if(p.exit_note)g=`<div class="gl"><span>${escH(p.exit_note)}</span></div>`;
+  return `<div class="pg"><div><div class="rh"><span>${escH(p.name||p.code)} <span class="small mute">${escH(String(p.book).split(' ')[0])}${p.live?' · 실전':''}</span></span><b class="${p.pnl_pct>0?'up':p.pnl_pct<0?'down':''}">${p.pnl_pct>0?'+':''}${p.pnl_pct}%</b></div>${g}</div>${sparkM(p)}</div>`}
+
 let CODE=null,D=null,S={},sel=null,chartAt=0;
 try{CODE=localStorage.getItem('kis_code')}catch(e){}
 const h=new URLSearchParams(location.hash.slice(1));if(h.get('code')){CODE=h.get('code');try{localStorage.setItem('kis_code',CODE)}catch(e){};history.replaceState(null,'',location.pathname)}
@@ -172,18 +196,17 @@ async function load(){
        const i=document.createElement('i');const pc=Math.abs(w.realized)/mx*50;i.style.cssText=`position:absolute;top:0;height:10px;border-radius:2px;left:${w.realized>=0?50:50-pc}%;width:${Math.max(pc,.5)}%;background:${w.realized>=0?'var(--up)':'var(--down)'}`;bar.appendChild(i);
        const c=document.createElement('b');c.style.textAlign='right';c.textContent=sgn(w.realized);c.className=w.realized>0?'up':w.realized<0?'down':'';r.append(a,bar,c);box.appendChild(r)});
      if(W.length){const t=document.createElement('div');t.className='mute';t.textContent=`누적 ${sgn(W[W.length-1].cum)}`;box.appendChild(t)}}
-    const bb=$('sBooks');bb.innerHTML='';SC.by_book.forEach(b=>{const d=document.createElement('div');d.className='tr';
+    renderRank(SC);
+    const bb=$('sBooks');if(false)SC.by_book.forEach(b=>{const d=document.createElement('div');d.className='tr';
       const a=document.createElement('div');a.textContent=`${b.label} · 오늘 ${b.entries_today}회`;const c=document.createElement('div');
       c.textContent=`평가 ${sgn(b.unrealized)} · 이번 주 ${sgn(b.week_realized||0)} · 누적 ${sgn(b.realized)}`;c.className=(b.unrealized+b.realized)>0?'up':(b.unrealized+b.realized)<0?'down':'mute';d.append(a,c);bb.appendChild(d)});
     if(SC.missed_n){const d=document.createElement('div');d.className='small mute';d.style.marginTop='6px';d.textContent=`놓친 신호 ${SC.missed_n}개 평균 ${SC.missed_avg>0?'+':''}${SC.missed_avg}% · 보유 평균 ${SC.held_avg??'-'}%`;bb.appendChild(d)}
     $('sPosN').textContent=SC.positions.length+'종목';const sp=$('sPos');sp.innerHTML='';
     if(!SC.positions.length)sp.innerHTML='<div class="small mute">스캐너 보유 종목이 없어요.</div>';
-    SC.positions.forEach(p=>{const d=document.createElement('div');d.className='w'+(p.code===sel?' sel':'');
-      const L=document.createElement('div');const n=document.createElement('div');n.className='nm';n.textContent=p.name||p.code;
-      const st=document.createElement('div');st.className='st';st.textContent=`${p.book} · ${p.qty}주 · 평균 ${p.avg.toLocaleString()} · ${p.tiers.join('·')}`;L.append(n,st);
-      const R=document.createElement('div');R.className='px';R.innerHTML='<div></div><div class="small"></div>';
-      R.children[0].textContent=p.price.toLocaleString();R.children[1].textContent=`${p.pnl_pct>0?'+':''}${p.pnl_pct}% ${sgn(p.pnl)}`;R.children[1].className='small '+(p.pnl>0?'up':p.pnl<0?'down':'mute');
-      d.append(L,R);d.onclick=()=>{sel=p.code;chartAt=0;load();window.scrollTo({top:$('chTitle').offsetTop-70,behavior:'smooth'})};sp.appendChild(d)})}
+    const PS=[...SC.positions].sort((a,b)=>b.pnl_pct-a.pnl_pct);const lim=POS_ALL?PS.length:10;
+    PS.slice(0,lim).forEach(p=>{const d=document.createElement('div');d.className='pr'+(p.code===sel?' sel':'');d.innerHTML=posRow(p);
+      d.onclick=()=>{sel=p.code;chartAt=0;load();window.scrollTo({top:$('chTitle').offsetTop-70,behavior:'smooth'})};sp.appendChild(d)});
+    if(PS.length>10){const m=document.createElement('div');m.className='small mute';m.style.padding='8px 2px';m.textContent=POS_ALL?'접기 ⌃':`${PS.length-10}종목 더 보기 ⌄`;m.onclick=()=>{POS_ALL=!POS_ALL;load()};sp.appendChild(m)}}
   const tr=$('trades');tr.innerHTML='';
   const rows=(D.trades||[]).slice(0,30);
   if(!rows.length)tr.innerHTML='<div class="small mute">아직 매매 기록이 없어요.</div>';
