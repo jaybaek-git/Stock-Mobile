@@ -68,6 +68,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
 .chips{display:flex;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:8px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{flex:none;border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:999px;padding:5px 10px;font-size:12px}.chip.on{background:var(--acc);border-color:var(--acc);color:#fff}.chip.on span{color:#fff}
 .swp{display:flex;overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}.swp::-webkit-scrollbar{display:none}
+#chCard.inl{margin:4px 0 10px;padding:8px 6px;background:var(--card2);border-radius:10px}#chCard.inl h2{font-size:14px;margin:0 0 2px}
 .pg1{flex:0 0 100%;min-width:0;scroll-snap-align:start;padding:0 1px}
 </style></head><body>
 
@@ -108,7 +109,7 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
     <div class="tm" id="tm"></div>
     <div class="tmleg"><span>크기 = 투자금 · 색 = 수익률(비용 포함)</span><span><span class="down">■ 손실</span> <span class="up">■ 이익</span></span></div></div>
   <div class="card"><h2>스캐너 보유 <span class="small mute" id="sPosN"></span></h2><div class="chips" id="sChips"></div><div class="swp" id="sPos"></div><div class="small mute" style="text-align:center;margin-top:6px">← 옆으로 밀면 기법별로 봐요 →</div></div>
-  <div class="card"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart" style="height:340px"></div></div>
+  <div id="chHome"><div class="card" id="chCard"><h2 id="chTitle">차트</h2><div class="small mute" id="chInfo"></div><div id="chart" style="height:340px"></div></div></div>
   <div class="card"><h2>A·C 전략 종목</h2><div id="watch"></div></div>
   <div class="card"><h2>최근 매매</h2><div id="trades"></div></div>
   <div class="card"><details><summary>실시간 로그</summary><div id="logs" style="margin-top:10px"></div></details></div>
@@ -139,7 +140,17 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
 let POS_PAGE=0,POS_OPEN={};
 const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
 const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
-function renderPosPages(SC){const sp=$('sPos'),ch=$('sChips');const PS=[...SC.positions].sort((a,b)=>b.pnl_pct-a.pnl_pct);
+let POSSEL=null,POSPG=0,CHWAIT=0;
+function chartHome(){const cc=$('chCard');cc.classList.remove('inl');$('chHome').appendChild(cc)}
+function placeChart(sp){const cc=$('chCard');if(!POSSEL)return;const pg=sp.children[POSPG];const row=pg&&pg.querySelector(`.pr[data-code="${POSSEL}"]`);
+  if(!row){POSSEL=null;chartHome();return}cc.classList.add('inl');row.after(cc);try{Plotly.Plots.resize('chart')}catch(e){}}
+async function openChart(name){sel=POSSEL||sel;chartAt=Date.now();try{Plotly.purge('chart')}catch(e){}$('chTitle').textContent=name||'차트';$('chInfo').textContent='차트 불러오는 중…';
+  const my=++CHWAIT;if(await loadChart())return;
+  try{await rpc('stock_cmd',{p_code:CODE,p_cmd:'chart',p_arg:sel})}catch(e){$('chInfo').textContent='차트 요청 실패: '+e.message;return}
+  $('chInfo').textContent='맥에 차트를 요청했어요 (10~20초)…';
+  for(let i=0;i<15;i++){await new Promise(r=>setTimeout(r,4000));if(my!==CHWAIT)return;if(await loadChart(true))return}
+  if(my===CHWAIT)$('chInfo').textContent='차트를 못 받았어요. 맥이 켜져 있는지 확인해 주세요.'}
+function renderPosPages(SC){const sp=$('sPos'),ch=$('sChips');if(sp.contains($('chCard')))chartHome();const PS=[...SC.positions].sort((a,b)=>b.pnl_pct-a.pnl_pct);
   const G={};PS.forEach(p=>{(G[p.key||p.book]=G[p.key||p.book]||{label:String(p.book),items:[]}).items.push(p)});
   const pages=[{k:'all',label:'전체',items:PS}].concat(Object.entries(G).sort((a,b)=>b[1].items.length-a[1].items.length).map(([k,g])=>({k,label:g.label.split(' (')[0],items:g.items})));
   const keep=sp.scrollLeft;sp.innerHTML='';ch.innerHTML='';
@@ -149,11 +160,13 @@ function renderPosPages(SC){const sp=$('sPos'),ch=$('sChips');const PS=[...SC.po
     const page=document.createElement('div');page.className='pg1';
     page.innerHTML=`<div class="small mute" style="padding:2px 2px 6px">${escH(pg.label)} · ${pg.items.length}종목 · 평가 <b class="${pnl>0?'up':pnl<0?'down':''}">${sgn(pnl)}</b> · 수익률 ${pctB(NETP(pg.items))} <span style="font-size:11px">(비용 포함)</span></div>`;
     const lim=POS_OPEN[pg.k]?pg.items.length:10;
-    pg.items.slice(0,lim).forEach(p=>{const d=document.createElement('div');d.className='pr'+(p.code===sel?' sel':'');d.innerHTML=posRow(p);
-      d.onclick=()=>{sel=p.code;chartAt=0;load();window.scrollTo({top:$('chTitle').offsetTop-70,behavior:'smooth'})};page.appendChild(d)});
+    pg.items.slice(0,lim).forEach(p=>{const d=document.createElement('div');d.className='pr'+(p.code===POSSEL?' sel':'');d.dataset.code=p.code;d.innerHTML=posRow(p);
+      d.onclick=()=>{const t0=d.getBoundingClientRect().top;sp.querySelectorAll('.pr.sel').forEach(x=>x.classList.remove('sel'));
+        if(POSSEL===p.code){POSSEL=null;chartHome()}else{POSSEL=p.code;POSPG=n;d.classList.add('sel');sel=p.code;placeChart(sp);openChart(p.name)}
+        window.scrollBy(0,d.getBoundingClientRect().top-t0)};page.appendChild(d)});
     if(pg.items.length>10){const m=document.createElement('div');m.className='small mute';m.style.padding='8px 2px';m.textContent=POS_OPEN[pg.k]?'접기 ⌃':`${pg.items.length-10}종목 더 보기 ⌄`;m.onclick=()=>{POS_OPEN[pg.k]=!POS_OPEN[pg.k];load()};page.appendChild(m)}
     sp.appendChild(page)});
-  sp.scrollLeft=keep||POS_PAGE*sp.clientWidth;
+  sp.scrollLeft=keep||POS_PAGE*sp.clientWidth;placeChart(sp);
   sp.onscroll=()=>{clearTimeout(sp._t);sp._t=setTimeout(()=>{const n=Math.round(sp.scrollLeft/sp.clientWidth);if(n!==POS_PAGE){POS_PAGE=n;[...ch.children].forEach((c,i)=>c.classList.toggle('on',i===n));const c=ch.children[n];if(c)c.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'})}},80)}}
 function posRow(p){const sl=p.sl,tp=p.tp;let g='';
   if(sl&&tp&&tp>sl){const x=v=>Math.max(0,Math.min(100,(v-sl)/(tp-sl)*100)),a=x(p.avg);
@@ -178,7 +191,7 @@ async function load(){
   try{D=await rpc('stock_get',{p_code:CODE})}catch(e){if(/invalid code/.test(e.message))return showLogin('코드가 바뀌었어요. 다시 입력하세요');$('liveB').textContent='네트워크 오류';$('liveB').className='badge b-bad';return}
   S=D.status||{};
   const age=D.updated_at?(new Date(D.server_now)-new Date(D.updated_at))/1000:1e9;
-  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221e';
+  $('ver').textContent=(S.version?'v'+S.version:'')+' · 화면 1221f';
   $('modeB').textContent=S.mode==='real'?'실전투자':'모의투자';$('modeB').className='badge '+(S.mode==='real'?'b-bad':'b-ok');
   $('liveB').textContent=age<60?'맥 연결됨':age<600?`${Math.round(age/60)}분 전 갱신`:'맥 연결 끊김';$('liveB').className='badge '+(age<60?'b-ok':age<600?'b-warn':'b-bad');
   $('mktB').textContent=S.market_open?'장중':'장 마감';
@@ -204,7 +217,7 @@ async function load(){
     const R=document.createElement('div');R.className='px';R.innerHTML='<div></div><div class="small"></div>';
     R.children[0].textContent=x.price?Math.round(x.price).toLocaleString():'-';
     R.children[1].textContent=x.chg==null?'':(x.chg>0?'+':'')+x.chg.toFixed(2)+'%';R.children[1].className='small '+(x.chg>0?'up':x.chg<0?'down':'mute');
-    d.append(L,R);d.onclick=()=>{sel=x.code;chartAt=0;load()};w.appendChild(d)});
+    d.append(L,R);d.onclick=()=>{POSSEL=null;chartHome();sel=x.code;openChart(x.name)};w.appendChild(d)});
   if(!sel&&S.scanner&&S.scanner.positions.length)sel=S.scanner.positions[0].code;
   if(!sel&&S.watch&&S.watch.length)sel=S.watch[0].code;
   const SC=S.scanner;$('scCard').style.display=SC?'':'none';
@@ -272,12 +285,12 @@ function drawMap(){const M=S.scanner&&S.scanner.map;const el=$('tm');el.innerHTM
       Object.assign(c.style,{left:t.x+'px',top:t.y+'px',width:t.w+'px',height:t.h+'px',background:tcol(t.pct)});
       if(t.w>38&&t.h>26){const n=document.createElement('b');n.textContent=t.name||t.code;const p=document.createElement('i');p.textContent=(t.pct>0?'+':'')+t.pct.toFixed(2)+'%';c.append(n,p);
         if(t.h>50&&t.w>64){const q=document.createElement('i');q.textContent=sgn(t.pnl);c.appendChild(q)}}
-      c.onclick=()=>{toast(`${t.name} · ${t.g} · 투자 ${won(t.cost)} · ${sgn(t.pnl)} (${t.pct>0?'+':''}${t.pct}%)`+(t.open?' · 보유 중':''));sel=t.code;chartAt=0;loadChart()};
+      c.onclick=()=>{toast(`${t.name} · ${t.g} · 투자 ${won(t.cost)} · ${sgn(t.pnl)} (${t.pct>0?'+':''}${t.pct}%)`+(t.open?' · 보유 중':''));POSSEL=null;chartHome();sel=t.code;openChart(t.name)};
       d.appendChild(c)});
     el.appendChild(d)})}
 window.addEventListener('resize',()=>{if(S.scanner)drawMap()});
-async function loadChart(){chartAt=Date.now();
-  try{const c=await rpc('stock_get_chart',{p_code:CODE,p_symbol:sel});if(!c){$('chInfo').textContent='차트 준비 중 (맥에서 5분마다 올라옵니다)';return}
+async function loadChart(quiet){chartAt=Date.now();const want=sel;
+  try{const c=await rpc('stock_get_chart',{p_code:CODE,p_symbol:want});if(want!==sel)return true;if(!c){if(!quiet&&!CHWAIT)$('chInfo').textContent='차트 준비 중';return false}
     const q=c.quote||{};$('chTitle').textContent=(c.name||'')+' '+c.code;
     $('chInfo').innerHTML='';const s=document.createElement('span');s.textContent=(q.price?Math.round(q.price).toLocaleString()+'원 ':'')+(q.chg_pct!=null?(q.chg_pct>0?'+':'')+q.chg_pct.toFixed(2)+'% ':'')+(c.signals&&c.signals.length?'· 신호: '+c.signals.join(', '):'')+(c.avg?' · 평균단가 '+Math.round(c.avg).toLocaleString():'');
     s.className=q.chg_pct>0?'up':q.chg_pct<0?'down':'';$('chInfo').appendChild(s);
@@ -292,8 +305,8 @@ async function loadChart(){chartAt=Date.now();
     Plotly.react('chart',tr,{paper_bgcolor:'rgba(0,0,0,0)',plot_bgcolor:'rgba(0,0,0,0)',font:{color:'#8a98b0',size:10},height:340,margin:{l:44,r:6,t:6,b:24},
       legend:{orientation:'h',y:1.09,x:0,font:{size:10}},dragmode:false,shapes,
       xaxis:{type:'category',nticks:5,gridcolor:'#1b2740',rangeslider:{visible:false}},yaxis:{gridcolor:'#1b2740',tickformat:',',domain:[0.24,1]},yaxis2:{domain:[0,0.18],showticklabels:false,gridcolor:'#1b2740'}},
-      {responsive:true,displayModeBar:false,staticPlot:false});
-  }catch(e){$('chInfo').textContent=e.message}}
+      {responsive:true,displayModeBar:false,staticPlot:false});return true;
+  }catch(e){$('chInfo').textContent=e.message;return false}}
 
 async function cmd(c,arg,msg){if(msg&&!confirm(msg))return;
   try{await rpc('stock_cmd',{p_code:CODE,p_cmd:c,p_arg:arg??null});toast('맥으로 보냈어요 (몇 초 걸려요)');setTimeout(load,1500);setTimeout(load,9000)}catch(e){toast('실패: '+e.message)}}
