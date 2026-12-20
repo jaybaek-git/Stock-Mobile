@@ -141,7 +141,7 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
 let POS_PAGE=0,POS_OPEN={};
 const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
 const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
-const BUILD='1221j';
+const BUILD='1221k';
 async function selfUpdate(){try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?v='+m[1])}catch(e){}}
 selfUpdate();setInterval(selfUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)selfUpdate()});
 function freshChart(){$('chart').innerHTML='';}
@@ -260,9 +260,7 @@ async function load(){
       const a=document.createElement('div');a.textContent=`${b.label} · 오늘 ${b.entries_today}회`;const c=document.createElement('div');
       c.textContent=`평가 ${sgn(b.unrealized)} · 이번 주 ${sgn(b.week_realized||0)} · 누적 ${sgn(b.realized)}`;c.className=(b.unrealized+b.realized)>0?'up':(b.unrealized+b.realized)<0?'down':'mute';d.append(a,c);bb.appendChild(d)});
     if(SC.missed_n){const d=document.createElement('div');d.className='small mute';d.style.marginTop='6px';d.textContent=`놓친 신호 ${SC.missed_n}개 평균 ${SC.missed_avg>0?'+':''}${SC.missed_avg}% · 보유 평균 ${SC.held_avg??'-'}%`;bb.appendChild(d)}
-    $('sPosN').innerHTML=SC.positions.length+'종목 · '+pctB(NETP(SC.positions));const sp=$('sPos');sp.innerHTML='';
-    if(!SC.positions.length)sp.innerHTML='<div class="small mute">스캐너 보유 종목이 없어요.</div>';
-    renderPosPages(SC)}
+    $('sPosN').innerHTML=SC.positions.length+'종목 · '+pctB(NETP(SC.positions));if(!SC.positions.length){chartHome();$('sPos').innerHTML='<div class="small mute">스캐너 보유 종목이 없어요.</div>'}else renderPosPages(SC)}
   const tr=$('trades');tr.innerHTML='';
   const rows=(D.trades||[]).slice(0,30);
   if(!rows.length)tr.innerHTML='<div class="small mute">아직 매매 기록이 없어요.</div>';
