@@ -157,7 +157,9 @@ function renderRank(SC){const box=$('sBooks');if(box.contains($('chCard')))chart
   const mx=Math.max(1,...rows.map(r=>Math.abs(r.week_realized||0)));const show=RANK_ALL?rows:rows.slice(0,4);
   box.innerHTML='<div class="small mute" style="margin:2px 0 4px">기법 순위 · 이번 주 실현</div>'+show.map(r=>{const w=r.week_realized||0,pc=Math.abs(w)/mx*50,n=r.wins+r.losses,v=VERD[r.key];
     return `<div class="rk ${BK_OPEN===r.key?'open':''}" data-bk="${r.key}"><div class="rh"><span>${escH(r.label.split(' (')[0])}<span class="vp ${v}">${VLAB[v]}</span></span><b class="${w>0?'up':w<0?'down':''}">${sgn(w)}</b></div><div class="rb">${w?`<i style="left:${w>=0?50:50-pc}%;width:${Math.max(pc,1)}%;background:var(--${w>=0?'up':'down'})"></i>`:''}</div><div class="small mute">승률 ${n?Math.round(r.wins/n*100)+'%':'-'} · 누적 ${sgn(r.realized)} ${BK_OPEN===r.key?'⌃':'⌄'}</div></div>${BK_OPEN===r.key?bkPanel(r.key):''}`}).join('')+
-    (rows.length>4?`<div class="small mute" style="padding:6px 2px" onclick="RANK_ALL=!RANK_ALL;load()">${RANK_ALL?'접기 ⌃':'전체 보기 ⌄'}</div>`:'');
+    (rows.length>4?`<div class="small mute" style="padding:6px 2px" onclick="RANK_ALL=!RANK_ALL;load()">${RANK_ALL?'접기 ⌃':'전체 보기 ⌄'}</div>`:'')+
+    (()=>{const ow=(SC.by_book||[]).filter(b=>OFF.has(b.key)&&b.week_realized);if(!ow.length)return '';const os=ow.reduce((s,b)=>s+b.week_realized,0);
+      return `<div class="small mute" style="padding:8px 2px;border-top:1px dashed var(--line)">꺼 둔 기법 정리분 <b class="${os>0?'up':os<0?'down':''}">${sgn(os)}</b> (${ow.map(b=>escH(b.label.split(' (')[0])+' '+sgn(b.week_realized)).join(' · ')}) · 이번 주 실현에 포함</div>`})();
   if(BK_SEL){const r=box.querySelector(`.tr1[data-tk="${CSS.escape(BK_SEL)}"]`);if(r){const cc=$('chCard');cc.classList.add('inl');r.after(cc)}else BK_SEL=null}
   box.onclick=e=>{const rg=e.target.closest('.bkc');if(rg){BK_RANGE=rg.dataset.rg;BK_SEL=null;chartHome();renderRank(S.scanner);return}
     const tr=e.target.closest('.tr1');if(tr){const t0=tr.getBoundingClientRect().top;if(BK_SEL===tr.dataset.tk){BK_SEL=null;chartHome();renderRank(S.scanner);return}
@@ -174,7 +176,7 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
 let POS_PAGE=0,POS_OPEN={};
 const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
 const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
-const BUILD='1222c';
+const BUILD='1222d';
 async function selfUpdate(){try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?v='+m[1])}catch(e){}}
 selfUpdate();setInterval(selfUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)selfUpdate()});
 function freshChart(){$('chart').innerHTML='';}
