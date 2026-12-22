@@ -102,8 +102,8 @@ details summary{cursor:pointer;color:var(--mute);font-size:14px;font-weight:600}
     <div class="kpi"><span>C 전략 보유</span><b id="kPos">-</b></div>
   </div>
   <div class="card" id="scCard"><h2>스캐너 손익 <span class="small mute">가상 · 수수료·세금 포함</span></h2>
-    <div class="kpis" style="margin:8px 0"><div class="kpi"><span>오늘 손익 합계</span><b id="sToday">-</b></div><div class="kpi"><span>보유 평가손익</span><b id="sUnr">-</b></div>
-      <div class="kpi"><span>오늘 실현</span><b id="sReal">-</b></div><div class="kpi"><span>누적 실현 · 승패</span><b id="sTot">-</b></div>
+    <div class="kpis" style="margin:8px 0"><div class="kpi"><span>오늘 손익 합계 (오늘 판 것)</span><b id="sToday">-</b></div><div class="kpi"><span>보유 평가손익</span><b id="sUnr">-</b></div>
+      <div class="kpi"><span>오늘 실현 (당일 매매)</span><b id="sReal">-</b></div><div class="kpi"><span>누적 실현 · 승패</span><b id="sTot">-</b></div>
       <div class="kpi"><span>이번 주 실현 · 승패</span><b id="sWk">-</b></div><div class="kpi"><span>지난주 실현</span><b id="sPw">-</b></div></div>
     <div id="sWeeks" class="small" style="margin:0 0 10px"></div>
     <div id="sBooks" class="small"></div></div>
@@ -174,7 +174,7 @@ function sparkM(p){const a=(p.spark||[]).filter(v=>v>0);if(a.length<2)return '';
 let POS_PAGE=0,POS_OPEN={};
 const NETP=a=>{const c=a.reduce((s,p)=>s+p.avg*p.qty,0),n=a.reduce((s,p)=>s+(p.pnl||0),0)-c*0.0023;return c?n/c*100:0};
 const pctB=v=>`<b class="${v>0?'up':v<0?'down':''}">${v>0?'+':''}${v.toFixed(2)}%</b>`;
-const BUILD='1222b';
+const BUILD='1222c';
 async function selfUpdate(){try{const t=await (await fetch('./?u='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='([^']+)'/);if(m&&m[1]!==BUILD)location.replace(location.pathname+'?v='+m[1])}catch(e){}}
 selfUpdate();setInterval(selfUpdate,300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)selfUpdate()});
 function freshChart(){$('chart').innerHTML='';}
@@ -305,7 +305,7 @@ async function load(){
   const SC=S.scanner;$('scCard').style.display=SC?'':'none';
   if(SC){const T=SC.totals;const k=(id,v,t)=>{$(id).textContent=t;$(id).className=v>0?'up':v<0?'down':''};
     k('sToday',T.today_total,sgn(T.today_total));k('sUnr',T.unrealized,sgn(T.unrealized)+` (${T.unrealized_pct>0?'+':''}${T.unrealized_pct}%)`);
-    k('sReal',T.realized_today,sgn(T.realized_today));k('sTot',T.realized_total,sgn(T.realized_total)+` · ${T.wins}승 ${T.losses}패`);
+    k('sReal',T.realized_intra||0,sgn(T.realized_intra||0));k('sTot',T.realized_total,sgn(T.realized_total)+` · ${T.wins}승 ${T.losses}패`);
     {const W=T.weeks||[];const pw=W.length>1?W[W.length-2]:null;k('sWk',T.realized_week||0,sgn(T.realized_week||0)+` · ${T.week_wins||0}승 ${T.week_losses||0}패`);
      k('sPw',pw?pw.realized:0,pw?sgn(pw.realized):'-');const mx=Math.max(1,...W.map(w=>Math.abs(w.realized)));const box=$('sWeeks');box.innerHTML='';
      W.forEach(w=>{const r=document.createElement('div');r.style.cssText='display:grid;grid-template-columns:6.5em minmax(0,1fr) 6.5em;gap:6px;align-items:center;margin:2px 0';
